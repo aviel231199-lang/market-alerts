@@ -89,13 +89,29 @@ def heuristic_parse(text: str, today: date | None = None) -> SearchQuery:
         sort="cheapest" if "הכי זול" in t else "best")
 
 
+_usage = {"day": None, "calls": 0}
+
+
+def _ai_allowed() -> bool:
+    """Daily cap on Claude calls, so a busy day can't run up the bill."""
+    if not settings.anthropic_api_key:
+        return False
+    today = date.today()
+    if _usage["day"] != today:
+        _usage["day"], _usage["calls"] = today, 0
+    if _usage["calls"] >= settings.ai_daily_limit:
+        return False
+    _usage["calls"] += 1
+    return True
+
+
 def _client():
     import anthropic
     return anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
 
 
 async def parse_text(text: str) -> SearchQuery:
-    if not settings.anthropic_api_key:
+    if not _ai_allowed():
         return heuristic_parse(text)
     today = date.today()
     system = (
@@ -153,7 +169,7 @@ def template_recommendation(trips: list[Trip]) -> str:
 
 
 async def recommend(trips: list[Trip], request: str = "") -> str:
-    if not settings.anthropic_api_key or not trips:
+    if not trips or not _ai_allowed():
         return template_recommendation(trips)
     try:
         resp = await _client().beta.messages.create(
