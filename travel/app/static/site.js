@@ -124,11 +124,19 @@
     <div class="modal-tabs"><button type="button" class="is-selected" data-mode="login">התחברות</button><button type="button" data-mode="register">הרשמה</button></div>
     <form id="loginForm">
       <label>שם משתמש<input name="username" autocomplete="username" required minlength="2" maxlength="40" autocapitalize="none" autocorrect="off"></label>
-      <label>סיסמה<input name="password" type="password" autocomplete="current-password" required minlength="6"></label>
+      <label>סיסמה (4 תווים ומעלה, אפשר גם מספרים פשוטים)<span class="pw-wrap"><input name="password" type="password" autocomplete="current-password" required minlength="4"><button type="button" class="pw-eye" aria-label="הצגת הסיסמה" aria-pressed="false">👁</button></span></label>
       <div class="form-error" id="loginError" role="alert"></div>
       <div class="modal-actions"><button type="submit" class="btn-primary" id="loginSubmit">התחברות</button><button type="button" class="btn-secondary" data-close>ביטול</button></div>
     </form></div>`;
   document.body.append(loginModal);
+  const pw = loginModal.querySelector("[name=password]"), eye = loginModal.querySelector(".pw-eye");
+  eye.addEventListener("click", () => {
+    const show = pw.type === "password";
+    pw.type = show ? "text" : "password";
+    eye.textContent = show ? "🙈" : "👁";
+    eye.setAttribute("aria-pressed", String(show));
+    eye.setAttribute("aria-label", show ? "הסתרת הסיסמה" : "הצגת הסיסמה");
+  });
   let mode = "login";
   loginModal.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => {
     mode = b.dataset.mode;

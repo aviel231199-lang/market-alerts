@@ -19,16 +19,16 @@ def make_client(tmp_path, monkeypatch):
 def test_register_login_and_private_alerts(tmp_path, monkeypatch):
     a = make_client(tmp_path, monkeypatch)
     assert a.post("/api/alerts/from-text", json={"text": "יוון עד 500"}).status_code == 401
-    r = a.post("/api/auth/register", json={"username": "dana", "password": "secret1"})
+    r = a.post("/api/auth/register", json={"username": "dana", "password": "1234"})
     assert r.status_code == 200 and r.json()["username"] == "dana"
-    assert a.post("/api/auth/register", json={"username": "DANA", "password": "secret1"}).status_code == 409
+    assert a.post("/api/auth/register", json={"username": "DANA", "password": "1234"}).status_code == 409
     assert a.post("/api/alerts/from-text", json={"text": "יוון עד 500"}).status_code == 200
     assert len(a.get("/api/alerts").json()) == 1
 
     b = TestClient(a.app, base_url="https://testserver")
     assert b.get("/api/alerts").json() == []
     assert b.post("/api/auth/login", json={"username": "dana", "password": "wrong!"}).status_code == 401
-    b.post("/api/auth/register", json={"username": "yossi", "password": "secret2"})
+    b.post("/api/auth/register", json={"username": "yossi", "password": "5678"})
     alert_id = a.get("/api/alerts").json()[0]["id"]
     b.delete(f"/api/alerts/{alert_id}")  # someone else's alert: must not be deleted
     assert len(a.get("/api/alerts").json()) == 1

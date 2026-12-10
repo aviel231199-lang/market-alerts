@@ -186,8 +186,8 @@ async def register(body: Credentials, response: Response):
     name = " ".join(body.username.split())
     if not USERNAME_RE.match(name):
         raise HTTPException(400, "שם משתמש: 2 עד 40 תווים (אותיות, מספרים, רווח, נקודה, מקף או @)")
-    if len(body.password) < 6:
-        raise HTTPException(400, "הסיסמה צריכה להיות באורך 6 תווים לפחות")
+    if len(body.password) < 4:
+        raise HTTPException(400, "הסיסמה צריכה להיות באורך 4 תווים לפחות")
     user = store.create_user(name, body.password)
     if not user:
         raise HTTPException(409, "שם המשתמש הזה כבר תפוס")
