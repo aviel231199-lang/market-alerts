@@ -5,7 +5,10 @@ from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from pathlib import Path
 
+import os
 import re
+import secrets
+import time
 
 from fastapi import Cookie, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse, HTMLResponse
@@ -20,6 +23,7 @@ from .learning import dislike_airline, learn_from_choice
 from .models import AlertRule, SearchQuery, Trip
 from .packages import build_packages
 from .providers.base import FlightProvider
+from .providers.google_flights import GoogleFlights
 from .providers.kiwi import KiwiProvider
 from .providers.mock import MockProvider
 from .providers.travelpayouts import TravelpayoutsProvider
@@ -39,6 +43,7 @@ def make_provider() -> FlightProvider:
 
 
 provider: FlightProvider = make_provider()
+live = GoogleFlights(settings.serpapi_key, settings.currency, settings.google_flights_daily_limit) if settings.serpapi_key else None
 store = Store()
 
 
@@ -56,7 +61,9 @@ async def run_alerts() -> list[dict]:
             continue
         if hit:
             trip, reason = hit
-            await telegram_bot.send(rule.chat_id, f"🔔 {rule.name}\n" + format_trip(trip, reason))
+            owner = store.user(rule.user_id) if rule.user_id else None
+            chat = rule.chat_id or (owner or {}).get("telegram_chat_id")
+            await telegram_bot.send(chat, f"🔔 {rule.name}\n" + format_trip(trip, reason))
             fired.append({"alert": rule.name, "reason": reason, "trip": trip.model_dump(mode="json")})
     return fired
 
@@ -67,46 +74,82 @@ async def _alert_loop():
         await asyncio.sleep(settings.alert_interval_min * 60)
 
 
-HELP = ("שלום! אני סוכן החופשות שלך 🌍\n"
+HELP = ("אני סוכן החופשות שלך 🌍 פשוט כתבו לי כמו לחבר, למשל:\n"
+        "• \"סופ\"ש ביוון בפברואר עד 600 שקל\"\n"
+        "• \"מה כדאי לדעת על כבודה בלואו קוסט?\"\n\n"
+        "פקודות:\n"
         "/deals — הדילים הכי זולים מתל אביב ב-60 הימים הקרובים\n"
-        "/search <טקסט חופשי> — למשל: /search סופ\"ש ביוון בנובמבר עד 800\n"
-        "/watch <טקסט חופשי> — מעקב והתראה כשהמחיר יורד\n"
+        "/watch <טקסט חופשי> — אעקוב ואשלח התראה כשהמחיר יורד\n"
         "/alerts — ההתראות שלך | /stop <מספר> — ביטול התראה")
+LINK_CODES: dict[str, tuple[int, float]] = {}   # one-time codes that link a Telegram chat to a site account
+BOT_CHATS: dict[str, list[dict]] = {}          # short conversation memory per Telegram chat
 
 
-async def bot_handler(chat_id: str, text: str) -> str:
+def _site_button() -> list[tuple[str, str]]:
+    domain = os.environ.get("RAILWAY_PUBLIC_DOMAIN")
+    url = settings.public_url or (f"https://{domain}" if domain else "")
+    return [("🌍 לפתוח את האתר", url)] if url else []
+
+
+async def bot_handler(chat_id: str, text: str):
     cmd, _, arg = text.strip().partition(" ")
     cmd = cmd.split("@")[0].lower()
+    if cmd == "/start" and arg:
+        uid, exp = LINK_CODES.pop(arg.strip(), (None, 0))
+        if uid and exp > time.time():
+            store.set_user_chat(uid, chat_id)
+            u = store.user(uid)
+            return (f"✅ החשבון {u['username']} חובר לטלגרם!\nמעכשיו ההתראות שלך מהאתר יגיעו לכאן.\n\n" + HELP, _site_button())
+        return "הקישור הזה כבר לא בתוקף. לחצו שוב על \"חיבור לטלגרם\" באתר.\n\n" + HELP
     if cmd in ("/start", "/help"):
-        return HELP + f"\n\nה-chat id שלך: {chat_id}"
+        return ("שלום! 👋\n" + HELP, _site_button())
     if cmd == "/deals":
         trips = await deals_trips(60, None)
         return "🔥 הדילים הכי זולים עכשיו:\n\n" + "\n\n".join(format_trip(t) for t in trips[:5])
-    if cmd == "/search" or not cmd.startswith("/"):
-        q = await ai.parse_text(arg if cmd == "/search" else text)
-        q.limit = 5
-        trips = await search(provider, q, prefs())
-        rec = await ai.recommend(trips, arg or text)
-        return rec + "\n\n" + "\n\n".join(format_trip(t) for t in trips[:5]) if trips else rec
     if cmd == "/watch" and arg:
         q = await ai.parse_text(arg)
-        a = store.add_alert(AlertRule(name=arg[:60], query=q, target_price=q.max_price, chat_id=chat_id))
+        owner = store.user_by_chat(chat_id)
+        a = store.add_alert(AlertRule(name=arg[:60], query=q, target_price=q.max_price, chat_id=chat_id),
+                            owner["id"] if owner else None)
         return f"✅ התראה #{a.id} נשמרה. אבדוק כל {settings.alert_interval_min // 60} שעות ואעדכן כשיש דיל."
     if cmd == "/alerts":
         mine = [a for a in store.alerts() if a.chat_id == chat_id]
-        return "\n".join(f"#{a.id} {a.name}" for a in mine) or "אין לך התראות פעילות."
+        return "\n".join(f"#{a.id} {a.name}" for a in mine) or "אין לך התראות פעילות. כתבו /watch ואחריו מה לחפש."
     if cmd == "/stop" and arg.isdigit():
         if any(a.id == int(arg) and a.chat_id == chat_id for a in store.alerts()):
             store.delete_alert(int(arg))
             return "🗑️ ההתראה בוטלה."
         return "לא נמצאה התראה כזו."
-    return HELP
+    if cmd == "/search" and not arg:
+        return "כתבו מה לחפש, למשל: /search רומא במאי עד 800"
+    if cmd.startswith("/") and cmd != "/search":
+        return HELP
+    # Free text (or /search): the same agent as the site's chat, with a short memory
+    msg = arg if cmd == "/search" else text
+    history = BOT_CHATS.setdefault(chat_id, [])
+    history.append({"role": "user", "text": msg})
+    turn = await ai.chat(history[-12:])
+    if turn["search_request"]:
+        q = await ai.parse_text(turn["search_request"])
+        q.limit = 5
+        owner = store.user_by_chat(chat_id)
+        trips = (await search(provider, q, prefs(owner["id"] if owner else None), live))[:3]
+        reply = await ai.recommend(trips, turn["search_request"]) if trips else \
+            "לא מצאתי טיסות שמתאימות. נסו תאריכים גמישים יותר, יעד רחב יותר או תקציב גבוה יותר."
+        if trips:
+            reply += "\n\n" + "\n\n".join(format_trip(t) for t in trips)
+    else:
+        reply = turn["reply"]
+    history.append({"role": "assistant", "text": reply[:1500]})
+    del history[:-12]
+    return reply
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     tasks = [asyncio.create_task(_alert_loop())]
     if settings.telegram_bot_token:
+        await telegram_bot.setup()
         tasks.append(asyncio.create_task(telegram_bot.poll(bot_handler)))
     log.info("provider=%s claude=%s telegram=%s", provider.name, bool(settings.anthropic_api_key), bool(settings.telegram_bot_token))
     yield
@@ -170,6 +213,7 @@ async def accessibility_page():
 @app.get("/api/meta")
 async def meta():
     return {"provider": provider.name, "ai": llm.provider_name(), "telegram": bool(settings.telegram_bot_token),
+            "telegram_bot": telegram_bot.BOT["username"], "google_flights": bool(live),
             "contact_email": settings.contact_email,
             "airports": {k: v["he"] for k, v in AIRPORTS.items()}, "regions": REGION_HE, "region_codes": REGIONS}
 
@@ -237,6 +281,20 @@ class ChatIdBody(BaseModel):
     chat_id: str | None = None
 
 
+@app.post("/api/auth/telegram-link")
+async def telegram_link(session: str | None = Cookie(None)):
+    """One-time t.me link: opening it in Telegram connects that chat to this account."""
+    u = _need_user(session)
+    if not telegram_bot.BOT["username"]:
+        raise HTTPException(503, "הבוט בטלגרם עוד לא מחובר")
+    now = time.time()
+    for k in [k for k, (_, exp) in LINK_CODES.items() if exp < now]:
+        LINK_CODES.pop(k, None)
+    code = secrets.token_urlsafe(12)
+    LINK_CODES[code] = (u["id"], now + 600)
+    return {"url": f"https://t.me/{telegram_bot.BOT['username']}?start={code}"}
+
+
 @app.post("/api/auth/telegram")
 async def set_telegram(body: ChatIdBody, session: str | None = Cookie(None)):
     u = current_user(session)
@@ -257,7 +315,7 @@ async def api_chat(body: ChatBody, session: str | None = Cookie(None)):
     if not turn["search_request"]:
         return {"reply": turn["reply"], "trips": [], "query": None, "ai": turn["ai"]}
     q = await ai.parse_text(turn["search_request"])
-    trips = (await search(provider, q, prefs(uid(session))))[:4]
+    trips = (await search(provider, q, prefs(uid(session)), live))[:4]
     rec = await ai.recommend(trips, turn["search_request"]) if trips else \
         "לא מצאתי טיסות שמתאימות לבקשה הזו. נסו תאריכים גמישים יותר, יעד רחב יותר או תקציב גבוה יותר."
     return {"reply": rec, "trips": trips, "query": q, "ai": turn["ai"]}
@@ -265,7 +323,7 @@ async def api_chat(body: ChatBody, session: str | None = Cookie(None)):
 
 @app.post("/api/search")
 async def api_search(q: SearchQuery, session: str | None = Cookie(None)):
-    trips = await search(provider, q, prefs(uid(session)))
+    trips = await search(provider, q, prefs(uid(session)), live)
     return {"trips": trips, "recommendation": ai.template_recommendation(trips)}
 
 
@@ -276,7 +334,7 @@ class Ask(BaseModel):
 @app.post("/api/ask")
 async def api_ask(body: Ask, session: str | None = Cookie(None)):
     q = await ai.parse_text(body.text)
-    trips = await search(provider, q, prefs(uid(session)))
+    trips = await search(provider, q, prefs(uid(session)), live)
     return {"query": q, "trips": trips, "recommendation": await ai.recommend(trips, body.text)}
 
 

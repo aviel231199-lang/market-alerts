@@ -130,6 +130,10 @@ class Store:
         r = self.db.execute("SELECT id, username, telegram_chat_id FROM users WHERE id=?", (user_id,)).fetchone()
         return dict(r) if r else None
 
+    def user_by_chat(self, chat_id: str) -> dict | None:
+        r = self.db.execute("SELECT id FROM users WHERE telegram_chat_id=?", (chat_id,)).fetchone()
+        return self.user(r["id"]) if r else None
+
     def set_user_chat(self, user_id: int, chat_id: str | None) -> None:
         self.db.execute("UPDATE users SET telegram_chat_id=? WHERE id=?", (chat_id, user_id))
         self.db.commit()

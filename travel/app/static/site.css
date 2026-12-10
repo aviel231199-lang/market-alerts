@@ -189,16 +189,11 @@ html.a11y-cursor, html.a11y-cursor * { cursor: url("data:image/svg+xml,%3Csvg xm
 .modal label.leave-skip, .leave-skip { flex-direction: row; align-items: center; justify-content: center; gap: 8px; font-size: 14px; color: #777; }
 .leave-skip input { width: 18px; height: 18px; padding: 0; }
 
-/* Loading line: fills and empties while results load */
-.load-line, .top-load { position: relative; overflow: hidden; height: 4px; border-radius: 999px; background: rgba(5,151,235,0.15); }
-.load-line { width: min(260px, 70%); margin: 18px auto 0; }
-.load-line::after, .top-load::after { content: ""; position: absolute; inset: 0; background: #0597eb; border-radius: inherit;
-  transform-origin: right; animation: loadLine 1.3s ease-in-out infinite; }
-@keyframes loadLine { 0% { transform: scaleX(0); transform-origin: right; } 50% { transform: scaleX(1); transform-origin: right; }
-  50.1% { transform-origin: left; } 100% { transform: scaleX(0); transform-origin: left; } }
-.top-load { position: fixed; top: 0; left: 0; right: 0; z-index: 95; border-radius: 0; height: 3px; opacity: 0; transition: opacity 200ms; pointer-events: none; }
-.top-load.is-on { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .load-line::after, .top-load::after { animation-duration: 3s; } }
+/* Progress line at the top: fills when you open something, then disappears */
+.top-load { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 95; pointer-events: none; opacity: 0; transition: opacity 250ms ease 150ms; }
+.top-load span { display: block; height: 100%; background: #0597eb; box-shadow: 0 0 8px rgba(5,151,235,0.6); transform: scaleX(0); transform-origin: right;
+  transition: transform 300ms ease; }
+.top-load.is-on { opacity: 1; transition-delay: 0s; }
 
 /* Logo mark + signed-in user button */
 .brand-mark { display: inline-grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; border-radius: 12px; background: #0597eb; }
@@ -231,3 +226,8 @@ html, body { overflow-x: clip; }
 .btn-back-deals { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 999px;
   border: 1px solid #d3d3d3; background: #fff; color: #0e1c38; font-family: inherit; font-size: 15px; cursor: pointer; }
 .btn-back-deals:hover { border-color: #0e1c38; }
+.tg-link { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: rgba(0,157,237,0.12); border: 1px solid rgba(0,157,237,0.35);
+  border-radius: 24px; padding: 14px 18px; margin-bottom: 14px; color: #fff; font-size: 15px; line-height: 1.5; }
+.tg-link[hidden] { display: none; }
+.tg-link span { flex: 1; min-width: 200px; }
+.src-tag { display: inline-block; background: #e8f0fe; color: #1a56c4; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; margin-left: 4px; }

@@ -162,6 +162,7 @@
       background: var(--bg-navy-field); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-pill);
       padding: 13px 20px; color: #ffffff; font-family: inherit; font-size: 16px; min-width: 240px; outline: none;
     }
+    .navy-input[hidden] { display: none; }
     .navy-input::placeholder { color: var(--ink-secondary); }
 
     /* Real search controls, in the same system as the pills */
@@ -455,6 +456,10 @@
           <button type="button" class="btn-search" onclick="openLogin(true)">יצירת חשבון</button>
           <button type="button" class="btn-ghost-navy" onclick="openLogin()">כבר יש לי חשבון</button>
         </div>
+        <div class="tg-link" id="tgLink" hidden>
+          <span id="tgLinkText">חברו את הטלגרם שלכם בלחיצה אחת, וההתראות יגיעו ישר לטלפון.</span>
+          <button type="button" class="btn-search" id="tgLinkBtn">📲 חיבור לטלגרם</button>
+        </div>
         <p class="panel-note">כתבו לאן ובכמה, והמערכת תבדוק את המחירים כל כמה שעות. התראה נשלחת כשהמחיר מגיע לתקציב שלכם, או כשהוא יורד לפחות ב־15 אחוז מתחת למחיר הרגיל.</p>
         <form class="panel-row" id="alertForm">
           <input type="text" class="navy-input" id="alertText" placeholder='יעד ותקציב (למשל: יוון עד 500 ש"ח)' required>
@@ -547,7 +552,15 @@
       if (name === "prefs") loadPrefs();
     }
     tabs.forEach(b => b.addEventListener("click", () => { activateTab(b.dataset.tab); if (b.dataset.tab === "deals") deals(); }));
-    $("#topTelegramBtn").addEventListener("click", () => { activateTab("alerts"); panels.alerts.scrollIntoView({behavior: "smooth", block: "center"}); });
+    async function linkTelegram() {
+      if (!window.AUTH?.user) { showToast("קודם יוצרים חשבון, ואז מחברים את הטלגרם"); return openLogin(true); }
+      try { const r = await api("/api/auth/telegram-link", {}); location.href = r.url; }
+      catch (e) { showToast(e.message); }
+    }
+    $("#tgLinkBtn").addEventListener("click", linkTelegram);
+    $("#topTelegramBtn").addEventListener("click", () => {
+      activateTab("alerts"); panels.alerts.scrollIntoView({behavior: "smooth", block: "center"});
+    });
 
     /* Hotels & zimmers: compare the big lodging sites in one click */
     const ISRAEL_STAYS = ["אילת", "ים המלח", "הגליל", "רמת הגולן", "טבריה", "מצפה רמון", "תל אביב", "ירושלים", "חיפה", "נהריה"];
@@ -684,7 +697,7 @@
         </div>
         <div class="tag-row">
           ${stopTag(tr)}
-          <span class="airline-label">${esc(airlines)} · ${tr.inbound ? "הלוך ושוב" : "כיוון אחד"}</span>
+          <span class="airline-label">${tr.outbound.provider === "google_flights" ? '<span class="src-tag">Google Flights · מחיר עדכני</span> ' : ""}${esc(airlines)} · ${tr.inbound ? "הלוך ושוב" : "כיוון אחד"}</span>
         </div>
         <div class="legs-list">${legRow(tr.outbound, "הלוך")}${legRow(tr.inbound, "חזור")}</div>
         ${warns.length ? `<div class="card-warn">⚠️ ${warns.map(esc).join("<br>⚠️ ")}</div>` : ""}
@@ -714,7 +727,7 @@
 
     function loading(msg) {
       $("#recBox").innerHTML = "";
-      $("#results").innerHTML = `<div class="empty-state">${msg || "מחפשים בשבילך את הדילים הכי טובים…"}<div class="load-line" aria-hidden="true"></div></div>`;
+      $("#results").innerHTML = `<div class="empty-state">${msg || "מחפשים בשבילך את הדילים הכי טובים…"}</div>`;
       $("#resultsCount").textContent = "";
     }
     function fail(e) { $("#results").innerHTML = `<div class="empty-state">משהו השתבש: ${esc(e.message)}</div>`; }
@@ -739,6 +752,7 @@
     }
     $("#searchForm").addEventListener("submit", e => { e.preventDefault(); ask(); });
     document.addEventListener("auth-change", () => {
+      if (META.regions) paintTelegram();
       if (panels.alerts.classList.contains("is-open")) loadAlerts();
       if (panels.prefs.classList.contains("is-open")) loadPrefs();
     });
@@ -818,7 +832,17 @@
         showToast(`✅ התראה מס' ${a.id} הופעלה`); $("#alertText").value = ""; loadAlerts();
       } catch (err) { if (err.status === 401) { showToast("כדי לשמור התראות צריך להתחבר"); openLogin(true); } else showToast("לא הצלחנו להפעיל את ההתראה"); }
     });
+    function paintTelegram() {
+      const bot = META.telegram_bot, u = window.AUTH?.user;
+      $("#tgLink").hidden = !bot;
+      $("#chatId").hidden = !!bot;   // with the bot, linking replaces typing a chat id
+      if (!bot) return;
+      $("#tgLinkText").textContent = u?.telegram_chat_id ? "✅ הטלגרם שלך מחובר. ההתראות יגיעו ישר לשם, ואפשר גם לכתוב לבוט כמו לסוכן."
+        : "חברו את הטלגרם שלכם בלחיצה אחת, וההתראות יגיעו ישר לטלפון. אפשר גם לכתוב לבוט כמו לסוכן.";
+      $("#tgLinkBtn").textContent = u?.telegram_chat_id ? "לפתוח את הבוט" : "📲 חיבור לטלגרם";
+    }
     async function loadAlerts() {
+      paintTelegram();
       $("#alertsLogin").hidden = !!window.AUTH?.user;
       if (!window.AUTH?.user) { $("#alertList").innerHTML = ""; return; }
       if (window.AUTH.user.telegram_chat_id && !$("#chatId").value) $("#chatId").value = window.AUTH.user.telegram_chat_id;
@@ -854,8 +878,8 @@
       META = await api("/api/meta");
       const d = new Date(); d.setDate(d.getDate() + 7); $("#dFrom").value = d.toISOString().slice(0, 10);
       d.setDate(d.getDate() + 30); $("#dTo").value = d.toISOString().slice(0, 10);
-      renderChips();
-      $("#status").textContent = `מקור המחירים: ${META.provider === "demo" ? "נתוני הדגמה" : META.provider} · עוזר AI: ${META.ai ? "פעיל" : "בסיסי"} · טלגרם: ${META.telegram ? "מחובר" : "לא מחובר"}`;
+      renderChips(); paintTelegram();
+      $("#status").textContent = `מקור המחירים: ${META.provider === "demo" ? "נתוני הדגמה" : META.provider} · עוזר AI: ${META.ai ? "פעיל" : "בסיסי"} · Google Flights: ${META.google_flights ? "פעיל" : "לא מחובר"} · טלגרם: ${META.telegram ? "מחובר" : "לא מחובר"}`;
       const tabFromHash = {"#alerts": "alerts", "#hotels": "hotels", "#flights": "advanced"}[location.hash];
       if (tabFromHash) { activateTab(tabFromHash); panels[tabFromHash].scrollIntoView({block: "center"}); }
       if (REQ === 0) deals();

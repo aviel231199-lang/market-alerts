@@ -99,11 +99,14 @@ def _days(q: SearchQuery) -> list[date]:
     return [d for d in days if d >= date.today()]
 
 
-async def search(provider: FlightProvider, q: SearchQuery, prefs: dict | None = None) -> list[Trip]:
+async def search(provider: FlightProvider, q: SearchQuery, prefs: dict | None = None, live=None) -> list[Trip]:
+    """live: an optional GoogleFlights checker; when given, one route of this search is also priced live there."""
     prefs = {**DEFAULT_PREFS, **(prefs or {})}
     trips = await provider.native_search(q)
     if trips is None:
         trips = await _build(provider, q, prefs)
+    if live:
+        trips = trips + await _live_check(live, q, trips, prefs)
     for t in trips:
         t.score = score(t, prefs)
         t.outbound.score = score(t.outbound, prefs)
@@ -115,6 +118,24 @@ async def search(provider: FlightProvider, q: SearchQuery, prefs: dict | None = 
            "fastest": lambda t: t.outbound.duration_min + (t.inbound.duration_min if t.inbound else 0)}.get(q.sort, lambda t: t.score)
     trips.sort(key=key)
     return trips[: q.limit]
+
+
+async def _live_check(live, q: SearchQuery, trips: list[Trip], prefs: dict) -> list[Trip]:
+    """Price the most promising route live (or the asked route, when the cached data found nothing)."""
+    if trips:
+        best = min(trips, key=lambda t: score(t, prefs))
+        origin, dest = best.outbound.origin, best.outbound.destination
+        out = best.outbound.segments[0].depart.date()
+        back = best.inbound.segments[0].depart.date() if best.inbound else None
+    else:
+        dests = expand(q.destination, exclude=set(q.origin))
+        if not dests or len(dests) > 3:
+            return []
+        origin, dest, out = q.origin[0], dests[0], q.date_from
+        back = out + timedelta(days=q.nights_min) if q.nights_min else None
+    found = await live.trips(origin, dest, out, back, q.adults)
+    seen = {(t.outbound.segments[0].flight_no, t.outbound.segments[0].depart, round(t.total_price)) for t in trips}
+    return [t for t in found if (t.outbound.segments[0].flight_no, t.outbound.segments[0].depart, round(t.total_price)) not in seen]
 
 
 async def _build(provider: FlightProvider, q: SearchQuery, prefs: dict) -> list[Trip]:

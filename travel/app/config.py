@@ -5,6 +5,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     kiwi_api_key: str | None = None
+    serpapi_key: str | None = None  # Google Flights live prices (serpapi.com, free monthly allowance)
+    google_flights_daily_limit: int = 8
     travelpayouts_token: str | None = None
     travelpayouts_marker: str | None = None  # affiliate id, added to booking links
     telegram_bot_token: str | None = None
@@ -18,6 +20,7 @@ class Settings(BaseSettings):
 
     alert_interval_min: int = 180
     db_path: str = "travel.db"
+    public_url: str = ""  # the site address for links in Telegram; Railway's own domain is used when empty
     database_url: str = ""  # PostgreSQL URL; when set it is used instead of the SQLite file
     currency: str = "ILS"
 

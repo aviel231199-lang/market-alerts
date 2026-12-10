@@ -377,20 +377,46 @@
   }, true);
 })();
 
-/* ---- Thin loading line at the top of the screen while the site talks to the server ---- */
+/* ---- Progress line: fills when you open something on the site (tab, window, page, search), then disappears ---- */
 (() => {
   const bar = document.createElement("div");
-  bar.className = "top-load"; bar.setAttribute("aria-hidden", "true");
+  bar.className = "top-load"; bar.setAttribute("aria-hidden", "true"); bar.innerHTML = "<span></span>";
   document.body.append(bar);
-  let busy = 0;
+  const fill = bar.firstChild;
+  let busy = 0, level = 0, creep = null, hideT = null;
+  const set = v => { level = v; fill.style.transform = `scaleX(${v})`; };
+  function start() {
+    clearTimeout(hideT);
+    if (!bar.classList.contains("is-on")) { fill.style.transition = "none"; set(0); fill.offsetWidth; fill.style.transition = ""; }
+    bar.classList.add("is-on"); set(Math.max(level, 0.3));
+    clearInterval(creep);
+    creep = setInterval(() => set(level + (0.9 - level) * 0.12), 250);  // slows down as it nears 90%
+  }
+  function done() {
+    if (busy > 0) return;
+    clearInterval(creep); set(1);
+    hideT = setTimeout(() => { bar.classList.remove("is-on"); setTimeout(() => { if (!bar.classList.contains("is-on")) set(0); }, 400); }, 300);
+  }
+  const pulse = () => { start(); setTimeout(done, 350); };
+  window.progress = {start, done, pulse};
+
+  // server calls (searches, deals, packages...)
   const quiet = /\/api\/(auth\/me|meta)\b/;
   const orig = window.fetch.bind(window);
   window.fetch = (input, init) => {
     const url = typeof input === "string" ? input : input?.url || "";
     if (!url.includes("/api/") || quiet.test(url)) return orig(input, init);
-    busy++; bar.classList.add("is-on");
-    return orig(input, init).finally(() => { if (--busy <= 0) { busy = 0; bar.classList.remove("is-on"); } });
+    busy++; start();
+    return orig(input, init).finally(() => { busy = Math.max(0, busy - 1); done(); });
   };
+  // opening a tab, a window or another page of the site
+  document.addEventListener("click", e => {
+    const t = e.target.closest?.(".tab-btn, .btn-book, .rail-btn, #loginBtn, .back-btn, .btn-back-deals, .back-link");
+    if (t) pulse();
+    const a = e.target.closest?.("a[href]");
+    if (a && !a.target && a.origin === location.origin && !a.hash && !e.defaultPrevented) start();
+  });
+  window.addEventListener("pageshow", () => { if (!busy) done(); });
 })();
 
 /* ---- "Back" everywhere: a back button in every window, and the phone's back gesture closes it ---- */
