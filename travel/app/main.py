@@ -255,12 +255,12 @@ class ChatBody(BaseModel):
 async def api_chat(body: ChatBody, session: str | None = Cookie(None)):
     turn = await ai.chat(body.messages)
     if not turn["search_request"]:
-        return {"reply": turn["reply"], "trips": [], "query": None}
+        return {"reply": turn["reply"], "trips": [], "query": None, "ai": turn["ai"]}
     q = await ai.parse_text(turn["search_request"])
     trips = (await search(provider, q, prefs(uid(session))))[:4]
     rec = await ai.recommend(trips, turn["search_request"]) if trips else \
         "לא מצאתי טיסות שמתאימות לבקשה הזו. נסו תאריכים גמישים יותר, יעד רחב יותר או תקציב גבוה יותר."
-    return {"reply": rec, "trips": trips, "query": q}
+    return {"reply": rec, "trips": trips, "query": q, "ai": turn["ai"]}
 
 
 @app.post("/api/search")

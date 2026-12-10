@@ -128,7 +128,7 @@ async def parse_text(text: str) -> SearchQuery:
 
 
 def _summary(trips: list[Trip]) -> list[dict]:
-    return [{"dest": t.destination_name, "price": t.total_price, "nights": t.nights,
+    return [{"dest": t.destination_name, "price_ils": round(t.total_price), "nights": t.nights,
              "out": t.outbound.segments[0].depart.isoformat(), "stops": t.outbound.stops,
              "self_transfer": t.outbound.self_transfer, "hours": round(t.outbound.duration_min / 60, 1)} for t in trips[:8]]
 
@@ -151,7 +151,8 @@ def template_recommendation(trips: list[Trip]) -> str:
 
 
 RECOMMEND_SYSTEM = ("אתה סוכן נסיעות ישראלי חסכן וכן. כתוב בעברית, קצר (עד 6 שורות), עם המלצה ברורה: "
-                    "הכי משתלם, הכי זול, הכי נוח, ואזהרה אם יש קונקשן עצמאי. אל תמציא נתונים שלא מופיעים.")
+                    "הכי משתלם, הכי זול, הכי נוח, ואזהרה אם יש קונקשן עצמאי. אל תמציא נתונים שלא מופיעים. "
+                    "כל המחירים בשקלים: כתוב אותם כך: 350 ₪ (לא אירו ולא דולר). כתוב תאריכים כמו 5 בפברואר, ומשך טיסה כמו 2:30 שעות.")
 
 
 async def recommend(trips: list[Trip], request: str = "") -> str:

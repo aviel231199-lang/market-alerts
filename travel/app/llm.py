@@ -97,5 +97,6 @@ async def complete(system: str, messages: list[dict], schema: dict | None = None
             return await _gemini(system, messages, bool(schema))
         return await _claude(system, messages, schema)
     except Exception as e:
-        log.warning("AI call failed (%s): %s", provider_name(), e)
+        detail = e.response.text[:300] if isinstance(e, httpx.HTTPStatusError) else ""
+        log.warning("AI call failed (%s): %s %s", provider_name(), e, detail)
         return None
