@@ -139,6 +139,7 @@ html.a11y-cursor, html.a11y-cursor * { cursor: url("data:image/svg+xml,%3Csvg xm
 .agent-trip span { font-size: 13px; color: #777; display: block; }
 .agent-trip .agent-price { font-size: 20px; font-weight: 700; white-space: nowrap; }
 .agent-trip a { color: #0597eb; text-decoration: none; font-size: 14px; white-space: nowrap; }
+.agent-book { background: none; border: none; padding: 0; font-family: inherit; color: #0597eb; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .agent-suggest { display: flex; flex-wrap: wrap; gap: 8px; }
 .agent-suggest button { background: #fff; border: 1px solid #e9e9e9; border-radius: 999px; padding: 8px 14px; font-family: inherit; font-size: 14px; cursor: pointer; color: #0e1c38; }
 .agent-form { display: flex; gap: 10px; padding: 14px; border-top: 1px solid #e4e2e7; background: #fff; }
@@ -166,3 +167,24 @@ html.a11y-cursor, html.a11y-cursor * { cursor: url("data:image/svg+xml,%3Csvg xm
 .pw-wrap input { width: 100%; padding-left: 52px; }
 .pw-eye { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: none; background: transparent; font-size: 20px; cursor: pointer; border-radius: 999px; }
 .pw-eye:hover { background: #f7f5f8; }
+
+/* Booking options */
+.book-modal { width: min(480px, 100%); max-height: 88vh; overflow-y: auto; }
+.book-group { font-size: 13px; font-weight: 600; color: #777; margin: 14px 0 8px; }
+.book-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 18px; margin-bottom: 8px;
+  border: 1px solid #e9e9e9; border-radius: 20px; color: #0e1c38; text-decoration: none; transition: border-color 150ms, background-color 150ms; }
+.book-opt:hover, .book-opt:focus-visible { border-color: #0e1c38; background: #faf9fb; }
+.book-opt b { display: block; font-size: 16px; font-weight: 600; }
+.book-opt small { display: block; font-size: 13px; color: #777; margin-top: 2px; }
+.book-opt.is-best { background: #eaf6fe; border-color: #bfe3fa; }
+.book-go { font-size: 20px; color: #0597eb; }
+.modal p.book-note { background: #fff7e6; border-radius: 16px; padding: 10px 14px; font-size: 14px; margin: 4px 0 8px; }
+
+/* External site notice */
+.leave-backdrop { z-index: 80; }
+.leave-modal { text-align: center; }
+.leave-icon { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 999px; background: #eaf6fe; display: grid; place-items: center; font-size: 30px; }
+.leave-host { display: inline-block; direction: ltr; background: #f7f5f8; border-radius: 999px; padding: 6px 16px; font-size: 15px; font-weight: 500; margin-bottom: 14px; }
+.modal .leave-modal p, .leave-modal p { text-align: right; }
+.modal label.leave-skip, .leave-skip { flex-direction: row; align-items: center; justify-content: center; gap: 8px; font-size: 14px; color: #777; }
+.leave-skip input { width: 18px; height: 18px; padding: 0; }

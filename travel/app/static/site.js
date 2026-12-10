@@ -210,13 +210,13 @@
   function trips(list) {
     if (!list?.length) return;
     const box = document.createElement("div"); box.className = "agent-trips";
-    box.innerHTML = list.map(t => {
+    box.innerHTML = list.map((t, i) => {
       const d = new Date(String(t.outbound.segments[0].depart).slice(0, 10) + "T12:00:00");
       const when = d.toLocaleDateString("he-IL", {day: "numeric", month: "long"});
-      const link = t.outbound.booking_links?.[0];
       return `<div class="agent-trip"><div><b>${esc(t.destination_name || t.destination)}</b><span>${when}${t.nights ? " · " + t.nights + " לילות" : ""} · ${t.outbound.stops ? t.outbound.stops + " עצירות" : "ישיר"}</span></div>
-        <div style="text-align:left"><div class="agent-price">${fmt(t.total_price)} ₪</div>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">להזמנה</a>` : ""}</div></div>`;
+        <div style="text-align:left"><div class="agent-price">${fmt(t.total_price)} ₪</div><button type="button" class="agent-book" data-i="${i}">איפה להזמין</button></div></div>`;
     }).join("");
+    box.querySelectorAll(".agent-book").forEach(b => b.addEventListener("click", () => window.openBooking(list[b.dataset.i])));
     log.append(box); log.scrollTop = log.scrollHeight;
   }
   const SUGGEST = ["סופ\"ש זול באירופה בחודש הקרוב", "לאן הכי זול לטוס בפברואר?", "מה כדאי לדעת על קונקשן עצמאי?", "איך חוסכים על כבודה?"];
@@ -250,4 +250,111 @@
   drawer.querySelector("#agentForm").addEventListener("submit", e => {
     e.preventDefault(); const t = input.value.trim(); if (!t) return; input.value = ""; send(t);
   });
+})();
+
+/* ---- Booking options: the airline's own site + every big flight search engine ---- */
+(() => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  // IATA code -> [name, official site]. Unknown codes fall back to a web search for the official site.
+  const AIRLINES = {
+    LY: ["אל על", "https://www.elal.com/he-il/"], IZ: ["ארקיע", "https://www.arkia.co.il/"], "6H": ["ישראייר", "https://www.israir.co.il/"],
+    W6: ["וויז אייר", "https://wizzair.com/he-il"], W4: ["וויז אייר", "https://wizzair.com/he-il"], W9: ["וויז אייר", "https://wizzair.com/he-il"], "5W": ["וויז אייר", "https://wizzair.com/he-il"],
+    FR: ["ריינאייר", "https://www.ryanair.com/"], RK: ["ריינאייר", "https://www.ryanair.com/"], U2: ["איזיג'ט", "https://www.easyjet.com/"], EC: ["איזיג'ט", "https://www.easyjet.com/"], DS: ["איזיג'ט", "https://www.easyjet.com/"],
+    A3: ["אגיאן", "https://www.aegeanair.com/"], OA: ["אולימפיק", "https://www.aegeanair.com/"], TK: ["טורקיש איירליינס", "https://www.turkishairlines.com/"],
+    PC: ["פגסוס", "https://www.flypgs.com/en"], VF: ["AJet", "https://ajet.com/"], XQ: ["סאן אקספרס", "https://www.sunexpress.com/"],
+    LH: ["לופטהנזה", "https://www.lufthansa.com/"], LX: ["סוויס", "https://www.swiss.com/"], OS: ["אוסטריאן", "https://www.austrian.com/"], SN: ["בריסל איירליינס", "https://www.brusselsairlines.com/"],
+    EW: ["יורווינגס", "https://www.eurowings.com/"], LO: ["לוט", "https://www.lot.com/"], AZ: ["ITA איירווייז", "https://www.ita-airways.com/"],
+    AF: ["אייר פראנס", "https://www.airfrance.com/"], KL: ["KLM", "https://www.klm.com/"], HV: ["טרנסאוויה", "https://www.transavia.com/"], TO: ["טרנסאוויה", "https://www.transavia.com/"],
+    BA: ["בריטיש איירווייז", "https://www.britishairways.com/"], IB: ["איבריה", "https://www.iberia.com/"], VY: ["וואלינג", "https://www.vueling.com/"], UX: ["אייר אירופה", "https://www.aireuropa.com/"],
+    TP: ["TAP פורטוגל", "https://www.flytap.com/"], FB: ["בולגריה אייר", "https://www.air.bg/"], RO: ["טרום", "https://www.tarom.ro/"], JU: ["אייר סרביה", "https://www.airserbia.com/"],
+    OU: ["קרואטיה איירליינס", "https://www.croatiaairlines.com/"], QS: ["סמארטווינגס", "https://www.smartwings.com/"], OK: ["צ'כיה איירליינס", "https://www.csa.cz/"],
+    BT: ["אייר בלטיק", "https://www.airbaltic.com/"], DY: ["נורוויג'ן", "https://www.norwegian.com/"], D8: ["נורוויג'ן", "https://www.norwegian.com/"], SK: ["SAS", "https://www.flysas.com/"], AY: ["פינאייר", "https://www.finnair.com/"],
+    CY: ["סייפרוס איירווייז", "https://www.cyprusairways.com/"], H4: ["HiSky", "https://hisky.aero/"], "4U": ["יורווינגס", "https://www.eurowings.com/"],
+    FZ: ["פליי דובאי", "https://www.flydubai.com/"], EK: ["אמירייטס", "https://www.emirates.com/"], EY: ["אתיחאד", "https://www.etihad.com/"], QR: ["קטאר איירווייז", "https://www.qatarairways.com/"],
+    G9: ["אייר עריביה", "https://www.airarabia.com/"], MS: ["אג'יפט אייר", "https://www.egyptair.com/"], RJ: ["רויאל ג'ורדניאן", "https://www.rj.com/"], ET: ["אתיופיאן", "https://www.ethiopianairlines.com/"],
+    HY: ["אוזבקיסטן איירווייז", "https://www.uzairways.com/"], KC: ["אייר אסטנה", "https://airastana.com/"], AI: ["אייר אינדיה", "https://www.airindia.com/"], UA: ["יונייטד", "https://www.united.com/"],
+    DL: ["דלתא", "https://www.delta.com/"], AA: ["אמריקן איירליינס", "https://www.aa.com/"], AC: ["אייר קנדה", "https://www.aircanada.com/"], "3F": ["פליי וואן", "https://www.flyone.eu/"],
+  };
+  const airline = code => {
+    const a = AIRLINES[code];
+    return a ? {name: a[0], url: a[1]} : {name: code, url: `https://www.google.com/search?q=${encodeURIComponent(code + " airline official site")}`};
+  };
+  window.airlineName = code => airline(code).name;
+
+  const day = dt => String(dt).slice(0, 10);
+  const yymmdd = d => d.slice(2).replace(/-/g, "");
+  function engines(t) {
+    const out = t.outbound, s = out.segments, o = s[0].origin, d = s[s.length - 1].destination;
+    const d1 = day(s[0].depart), d2 = t.inbound ? day(t.inbound.segments[0].depart) : "";
+    const path = d2 ? `${d1}/${d2}` : d1;
+    return [
+      ["Google Flights", "מנוע החיפוש של גוגל, משווה כמעט את כל החברות", "https://www.google.com/travel/flights?hl=iw&curr=ILS&q=" +
+        encodeURIComponent(`Flights from ${o} to ${d} on ${d1}` + (d2 ? ` through ${d2}` : " one way"))],
+      ["Skyscanner", "משווה מאות סוכנויות וחברות תעופה", `https://www.skyscanner.co.il/transport/flights/${o.toLowerCase()}/${d.toLowerCase()}/${yymmdd(d1)}/${d2 ? yymmdd(d2) + "/" : ""}?adultsv2=1&cabinclass=economy&rtn=${d2 ? 1 : 0}`],
+      ["Kayak", "השוואת מחירים עם גרף מחירים לפי ימים", `https://www.kayak.com/flights/${o}-${d}/${path}?sort=price_a`],
+      ["Momondo", "לפעמים מוצא סוכנויות זולות שאחרים מפספסים", `https://www.momondo.com/flight-search/${o}-${d}/${path}?sort=price_a`],
+    ];
+  }
+
+  const modal = document.createElement("div");
+  modal.className = "modal-backdrop";
+  modal.innerHTML = `<div class="modal book-modal" role="dialog" aria-modal="true" aria-labelledby="bookTitle"><div id="bookBody"></div>
+    <div class="modal-actions"><button type="button" class="btn-secondary" data-close style="flex:1">סגירה</button></div></div>`;
+  document.body.append(modal);
+  modal.addEventListener("click", e => { if (e.target === modal || e.target.matches("[data-close]")) modal.classList.remove("is-open"); });
+
+  const row = (title, sub, url, cls = "") => `<a class="book-opt ${cls}" href="${esc(url)}" target="_blank" rel="noopener">
+      <span><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="book-go" aria-hidden="true">←</span></a>`;
+
+  window.openBooking = t => {
+    const its = [t.outbound, t.inbound].filter(Boolean);
+    const codes = [...new Set(its.flatMap(x => x.segments.map(s => s.airline)).filter(Boolean))];
+    const found = t.outbound.booking_links?.[0];
+    const selfT = its.some(x => x.self_transfer);
+    const fmt = n => Math.round(n).toLocaleString("he-IL");
+    let host = ""; try { host = new URL(found).hostname.replace(/^www\./, ""); } catch {}
+    modal.querySelector("#bookBody").innerHTML = `
+      <h2 id="bookTitle">איפה להזמין?</h2>
+      <p>${esc(t.destination_name || t.destination)} · המחיר שמצאנו: <b>${fmt(t.total_price)} ₪</b>. כדאי לבדוק בכמה מקומות, המחיר משתנה בין האתרים.</p>
+      ${found ? `<div class="book-group">המחיר שמצאנו</div>${row(host || "לאתר ההזמנה", "האתר שבו נמצא המחיר הזה", found, "is-best")}` : ""}
+      ${codes.length ? `<div class="book-group">ישירות בחברת התעופה</div>${codes.map(c => { const a = airline(c); return row(a.name, "האתר הרשמי של החברה, בלי מתווכים", a.url); }).join("")}` : ""}
+      ${selfT ? `<p class="book-note">⚠️ זה קונקשן עצמאי: צריך להזמין כל טיסה בנפרד, אצל כל חברה.</p>` : ""}
+      <div class="book-group">השוואה בכל מנועי החיפוש</div>${engines(t).map(e => row(...e)).join("")}`;
+    modal.classList.add("is-open");
+    modal.querySelector(".book-opt")?.focus();
+  };
+
+  /* ---- Leaving the site: notice before every external link ---- */
+  const leave = document.createElement("div");
+  leave.className = "modal-backdrop leave-backdrop";
+  leave.innerHTML = `<div class="modal leave-modal" role="alertdialog" aria-modal="true" aria-labelledby="leaveTitle" aria-describedby="leaveText">
+    <div class="leave-icon" aria-hidden="true">✈️</div>
+    <h2 id="leaveTitle">הינך מועבר/ת לאתר חיצוני</h2>
+    <div class="leave-host" id="leaveHost"></div>
+    <p id="leaveText">ההזמנה, התשלום, המחיר הסופי ותנאי הביטול נקבעים באתר החיצוני בלבד. סוכן החופשות הוא כלי חינמי להשוואת מחירים, <b>ולמפתח אין שום אחריות</b> על האתר החיצוני, על המחירים, הזמינות, ההזמנה או השירות שם. לפני תשלום כדאי לבדוק את המחיר הסופי, הכבודה ותנאי הביטול.</p>
+    <label class="leave-skip"><input type="checkbox" id="leaveSkip"> לא להציג שוב בביקור הזה</label>
+    <div class="modal-actions"><button type="button" class="btn-primary" id="leaveGo">המשך לאתר</button><button type="button" class="btn-secondary" data-close>ביטול</button></div></div>`;
+  document.body.append(leave);
+  let pending = null, opener = null;
+  const closeLeave = () => { leave.classList.remove("is-open"); pending = null; opener?.focus(); };
+  leave.addEventListener("click", e => { if (e.target === leave || e.target.matches("[data-close]")) closeLeave(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && leave.classList.contains("is-open")) closeLeave(); });
+  leave.querySelector("#leaveGo").addEventListener("click", () => {
+    if (leave.querySelector("#leaveSkip").checked) sessionStorage.setItem("leaveOk", "1");
+    const url = pending; closeLeave();
+    if (url) window.open(url, "_blank", "noopener");
+  });
+  document.addEventListener("click", e => {
+    const a = e.target.closest?.("a[href]");
+    if (!a || e.defaultPrevented || e.button !== 0) return;
+    let u; try { u = new URL(a.href, location.href); } catch { return; }
+    if (!/^https?:$/.test(u.protocol) || u.hostname === location.hostname) return;
+    if (sessionStorage.getItem("leaveOk")) return;
+    e.preventDefault();
+    pending = u.href; opener = a;
+    leave.querySelector("#leaveHost").textContent = u.hostname.replace(/^www\./, "");
+    leave.querySelector("#leaveSkip").checked = false;
+    leave.classList.add("is-open");
+    leave.querySelector("#leaveGo").focus();
+  }, true);
 })();

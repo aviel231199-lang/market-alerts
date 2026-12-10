@@ -686,8 +686,7 @@
     function tripHtml(tr, i) {
       const its = [tr.outbound, tr.inbound].filter(Boolean);
       const warns = [...new Set(its.flatMap(x => x.warnings || []))];
-      const airlines = [...new Set(its.flatMap(x => x.segments.map(s => s.airline)))].join(", ");
-      const link = tr.outbound.booking_links?.[0];
+      const airlines = [...new Set(its.flatMap(x => x.segments.map(s => s.airline)))].map(c => window.airlineName ? airlineName(c) : c).join(", ");
       return `<article class="flight-card" id="trip-${i}">
         <div class="card-top">
           <div>
@@ -705,7 +704,7 @@
         <div class="pkg-list" id="pkgs-${i}"></div>
         <div class="card-actions">
           <button type="button" class="btn-package" onclick="packages(${i})">בנה חבילה</button>
-          ${link ? `<a class="btn-book" href="${esc(link)}" target="_blank" rel="noopener">להזמנה</a>` : ""}
+          <button type="button" class="btn-book" onclick="openBooking(LAST[${i}])">איפה להזמין</button>
         </div>
         <button type="button" class="btn-choose" onclick="choose(${i})">👍 בחרתי בזה</button>
       </article>`;
