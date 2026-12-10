@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import ai, telegram_bot
@@ -113,14 +114,33 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Budget Travel Agent", lifespan=lifespan)
 
 
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
 @app.get("/")
 async def index():
     return FileResponse(STATIC / "index.html")
 
 
+@app.get("/privacy")
+async def privacy_page():
+    return FileResponse(STATIC / "privacy.html")
+
+
+@app.get("/terms")
+async def terms_page():
+    return FileResponse(STATIC / "terms.html")
+
+
+@app.get("/accessibility")
+async def accessibility_page():
+    return FileResponse(STATIC / "accessibility.html")
+
+
 @app.get("/api/meta")
 async def meta():
     return {"provider": provider.name, "ai": bool(settings.anthropic_api_key), "telegram": bool(settings.telegram_bot_token),
+            "contact_email": settings.contact_email,
             "airports": {k: v["he"] for k, v in AIRPORTS.items()}, "regions": REGION_HE, "region_codes": REGIONS}
 
 

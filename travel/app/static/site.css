@@ -1,0 +1,82 @@
+/* Shared by every page: footer, accessibility menu, legal pages. Same tokens as index.html. */
+.skip-link {
+  position: absolute; top: -60px; right: 16px; z-index: 100;
+  background: #0e1c38; color: #fff; padding: 10px 18px; border-radius: 999px; text-decoration: none; font-size: 16px;
+}
+.skip-link:focus { top: 12px; }
+:focus-visible { outline: 3px solid #0597eb; outline-offset: 2px; }
+
+/* Footer */
+.site-footer { background: #0e1c38; color: #ffffff; padding: 48px 0 32px; margin-top: 40px; }
+.site-footer .container { width: min(1188px, 90%); margin-inline: auto; }
+.footer-top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 32px; padding-bottom: 28px; border-bottom: 1px solid rgba(255,255,255,0.12); }
+.footer-brand { font-size: 24px; font-weight: 700; letter-spacing: -0.6px; }
+.footer-tagline { font-size: 15px; color: #8c9eb6; margin-top: 6px; max-width: 380px; line-height: 1.55; }
+.footer-cols { display: flex; gap: 56px; flex-wrap: wrap; }
+.footer-col h3 { font-size: 15px; font-weight: 600; margin-bottom: 12px; }
+.footer-col a, .footer-col button {
+  display: block; color: #8c9eb6; text-decoration: none; font-size: 15px; margin-bottom: 8px;
+  background: none; border: none; padding: 0; font-family: inherit; cursor: pointer; text-align: right;
+}
+.footer-col a:hover, .footer-col button:hover { color: #ffffff; }
+.footer-bottom { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-top: 22px; font-size: 14px; color: #8c9eb6; line-height: 1.55; }
+.footer-disclaimer { max-width: 720px; }
+
+/* Accessibility menu */
+.a11y-toggle {
+  position: fixed; bottom: 20px; right: 20px; z-index: 60; width: 56px; height: 56px; border-radius: 999px;
+  background: #0597eb; color: #fff; border: none; cursor: pointer; display: grid; place-items: center;
+  box-shadow: 0 6px 20px rgba(14,28,56,0.25);
+}
+.a11y-toggle:hover { background: #0483cc; }
+.a11y-panel {
+  position: fixed; bottom: 88px; right: 20px; z-index: 60; width: min(340px, calc(100vw - 40px));
+  background: #ffffff; color: #0e1c38; border-radius: 28px; padding: 22px; display: none;
+  box-shadow: 0 12px 40px rgba(14,28,56,0.22); font-family: 'Roboto', 'Heebo', sans-serif;
+}
+.a11y-panel.is-open { display: block; }
+.a11y-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.a11y-head h2 { font-size: 20px; font-weight: 600; }
+.a11y-close { background: #f7f5f8; border: none; width: 36px; height: 36px; border-radius: 999px; font-size: 18px; cursor: pointer; color: #0e1c38; }
+.a11y-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.a11y-opt {
+  background: #f7f5f8; border: 1px solid #e9e9e9; border-radius: 18px; padding: 12px 10px; font-family: inherit;
+  font-size: 14px; color: #0e1c38; cursor: pointer; text-align: center; line-height: 1.3;
+}
+.a11y-opt[aria-pressed="true"] { background: #0e1c38; color: #ffffff; border-color: #0e1c38; }
+.a11y-size { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: #f7f5f8; border-radius: 18px; padding: 8px 12px; font-size: 14px; }
+.a11y-size button { width: 40px; height: 40px; border-radius: 999px; border: 1px solid #d3d3d3; background: #fff; font-size: 18px; cursor: pointer; color: #0e1c38; }
+.a11y-foot { display: flex; justify-content: space-between; margin-top: 14px; font-size: 14px; }
+.a11y-foot a { color: #0597eb; text-decoration: none; }
+.a11y-foot button { background: none; border: none; color: #777777; font-family: inherit; font-size: 14px; cursor: pointer; }
+
+/* Accessibility modes (applied to <html>) */
+html.a11y-contrast .a11y-target { filter: contrast(1.35); }
+html.a11y-gray .a11y-target { filter: grayscale(1); }
+html.a11y-contrast.a11y-gray .a11y-target { filter: grayscale(1) contrast(1.35); }
+html.a11y-links a { text-decoration: underline !important; text-underline-offset: 3px; }
+html.a11y-links a, html.a11y-links button { outline: 2px dashed rgba(5,151,235,0.55); outline-offset: 2px; }
+html.a11y-font body, html.a11y-font input, html.a11y-font button { font-family: Arial, 'Heebo', sans-serif !important; letter-spacing: 0.02em; }
+html.a11y-spacing body { word-spacing: 0.16em; }
+html.a11y-spacing p, html.a11y-spacing li, html.a11y-spacing div { line-height: 1.9 !important; }
+html.a11y-still *, html.a11y-still *::before, html.a11y-still *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+html.a11y-still .mission-card, html.a11y-still .search-form, html.a11y-still .flight-card { opacity: 1 !important; transform: none !important; }
+html.a11y-cursor, html.a11y-cursor * { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 24 24'%3E%3Cpath d='M4 2l16 9-7 2-3 7z' fill='%230e1c38' stroke='white' stroke-width='1.5'/%3E%3C/svg%3E") 4 2, auto !important; }
+
+/* Legal pages */
+.legal { width: min(820px, 90%); margin: 0 auto; padding: 40px 0 20px; color: #0e1c38; }
+.legal h1 { font-size: clamp(30px, 3.6vw, 40px); font-weight: 600; letter-spacing: -0.6px; margin-bottom: 8px; }
+.legal .updated { color: #777777; font-size: 15px; margin-bottom: 28px; }
+.legal h2 { font-size: 22px; font-weight: 600; margin: 28px 0 10px; }
+.legal p, .legal li { font-size: 17px; line-height: 1.7; color: #555b66; }
+.legal ul { padding-right: 22px; margin: 8px 0; }
+.legal a { color: #0597eb; }
+.legal .box { background: #f7f5f8; border-radius: 30px; padding: 22px 28px; margin: 18px 0; }
+
+@media (max-width: 720px) {
+  .a11y-toggle { bottom: 16px; right: 16px; width: 52px; height: 52px; }
+  .a11y-panel { bottom: 80px; right: 16px; }
+  .footer-cols { gap: 32px; }
+}
+.a11y-target { zoom: var(--a11y-zoom, 1); }

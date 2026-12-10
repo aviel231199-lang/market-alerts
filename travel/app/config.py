@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     telegram_default_chat_id: str | None = None
     anthropic_api_key: str | None = None
     claude_model: str = "claude-opus-5-5"
+    contact_email: str | None = None  # shown in the footer and legal pages
 
     alert_interval_min: int = 180
     db_path: str = "travel.db"
