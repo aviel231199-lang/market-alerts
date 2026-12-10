@@ -43,6 +43,14 @@ def _month_window(m: int, today: date) -> tuple[date, date]:
     return max(start, today), end
 
 
+TRIP_WORDS = re.compile(r'טיס|לטוס|טוס |דיל|זול|חופש|סופ"?ש|סוף שבוע|לילות|שבוע|מחיר|תקציב|₪|ש"ח|שקל|יעד|נופש|טיול|כרטיס|הלוך|חזור')
+
+
+def looks_like_trip(text: str) -> bool:
+    t = text.replace("״", '"').replace("׳", "'")
+    return bool(TRIP_WORDS.search(t) or any(k in t for k in HE_PLACES) or any(k in t for k in HE_MONTHS))
+
+
 def heuristic_parse(text: str, today: date | None = None) -> SearchQuery:
     today = today or date.today()
     t = text.replace("״", '"').replace("׳", "'")
@@ -184,8 +192,11 @@ async def chat(history: list[dict]) -> dict:
     history = [m for m in history if m.get("text")][-12:]
     last = history[-1]["text"] if history else ""
     raw = await llm.complete(CHAT_SYSTEM, history, ChatTurn.model_json_schema() | {"additionalProperties": False})
-    if raw is None:  # no AI: treat the message as a search
-        return {"reply": "מחפש לך…", "search_request": last, "ai": False}
+    if raw is None:  # no AI right now: search only when the message looks like a trip request
+        if looks_like_trip(last):
+            return {"reply": "מחפש לך…", "search_request": last, "ai": False}
+        return {"reply": "היי! 👋 אני כאן. ספרו לי לאן, מתי ובכמה, למשל: \"סופ\"ש ביוון בפברואר עד 600 שקל\", ואחפש לכם.",
+                "search_request": "", "ai": False}
     try:
         t = ChatTurn.model_validate_json(_json_text(raw))
         return {"reply": t.reply, "search_request": t.search_request.strip(), "ai": True}

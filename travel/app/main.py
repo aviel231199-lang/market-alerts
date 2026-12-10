@@ -214,6 +214,7 @@ async def accessibility_page():
 async def meta():
     return {"provider": provider.name, "ai": llm.provider_name(), "telegram": bool(settings.telegram_bot_token),
             "telegram_bot": telegram_bot.BOT["username"], "google_flights": bool(live),
+            "ai_model": llm._gemini_model.get("name"), "ai_error": llm.STATUS["last_error"],
             "contact_email": settings.contact_email,
             "airports": {k: v["he"] for k, v in AIRPORTS.items()}, "regions": REGION_HE, "region_codes": REGIONS}
 

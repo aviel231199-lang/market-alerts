@@ -30,3 +30,11 @@ def test_telegram_link_and_free_text(tmp_path, monkeypatch):
     out = asyncio.run(m.bot_handler("777", "סופ\"ש ביוון בפברואר"))
     assert "₪" in out
     m.telegram_bot.BOT["username"] = None
+
+
+def test_small_talk_without_ai_is_not_a_search(tmp_path, monkeypatch):
+    c = make_client(tmp_path, monkeypatch)
+    r = c.post("/api/chat", json={"messages": [{"role": "user", "text": "מה איתך אחי"}]}).json()
+    assert r["trips"] == [] and "לאן" in r["reply"]
+    r = c.post("/api/chat", json={"messages": [{"role": "user", "text": "רומא במאי"}]}).json()
+    assert r["trips"]

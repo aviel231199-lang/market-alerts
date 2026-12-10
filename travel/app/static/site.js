@@ -97,8 +97,12 @@
 (function () {
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const fmt = n => Math.round(n).toLocaleString("he-IL");
-  async function post(path, body) {
-    const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+  async function post(path, body, timeoutMs = 90000) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeoutMs);
+    let r;
+    try { r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {}), signal: ctl.signal}); }
+    catch (e) { throw new Error(e.name === "AbortError" ? "זה לוקח יותר מדי זמן. נסו שוב בעוד רגע." : "אין חיבור לשרת. בדקו את האינטרנט ונסו שוב."); }
+    finally { clearTimeout(timer); }
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.detail || "משהו השתבש");
     return data;
@@ -248,10 +252,11 @@
   async function send(text) {
     bubble("user", text); history.push({role: "user", text});
     const wait = bubble("bot typing", "חושב…");
+    const slow = setTimeout(() => { if (wait.isConnected && wait.classList.contains("typing")) wait.textContent = "מחפש בכמה מקורות, עוד רגע…"; }, 8000);
     try {
       const r = await post("/api/chat", {messages: history});
-      wait.remove(); bubble("bot", r.reply); trips(r.trips); history.push({role: "assistant", text: r.reply});
-    } catch (e) { wait.textContent = "משהו השתבש, נסו שוב בעוד רגע."; }
+      clearTimeout(slow); wait.remove(); bubble("bot", r.reply); trips(r.trips); history.push({role: "assistant", text: r.reply});
+    } catch (e) { wait.classList.remove("typing"); wait.textContent = e.message || "משהו השתבש, נסו שוב בעוד רגע."; history.pop(); }
   }
   const openAgent = show => {
     drawer.classList.toggle("is-open", show); agentBtn.setAttribute("aria-expanded", String(show));

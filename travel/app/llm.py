@@ -2,6 +2,7 @@
 Callers fall back to rule-based logic whenever this returns None."""
 import json
 import logging
+import time
 from datetime import date
 
 import httpx
@@ -12,6 +13,7 @@ log = logging.getLogger(__name__)
 GEMINI = "https://generativelanguage.googleapis.com/v1beta"
 _usage = {"day": None, "calls": 0}
 _gemini_model: dict = {}
+STATUS = {"last_error": None, "pause_until": 0.0}  # last provider error (no secrets), and a short pause after rate limits
 
 
 def provider_name() -> str | None:
@@ -63,7 +65,7 @@ async def _gemini(system: str, messages: list[dict], want_json: bool) -> str:
     contents = [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["text"]}]} for m in messages]
     body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
             "generationConfig": {"temperature": 0.3, **({"responseMimeType": "application/json"} if want_json else {})}}
-    async with httpx.AsyncClient(timeout=40) as client:
+    async with httpx.AsyncClient(timeout=25) as client:
         model = await _pick_gemini_model(client)
         r = await client.post(f"{GEMINI}/models/{model}:generateContent", json=body,
                               headers={"x-goog-api-key": settings.gemini_api_key})
@@ -88,7 +90,7 @@ async def _claude(system: str, messages: list[dict], schema: dict | None) -> str
 async def complete(system: str, messages: list[dict], schema: dict | None = None) -> str | None:
     """messages: [{"role": "user"|"assistant", "text": ...}]. With schema, returns a JSON string.
     Returns None when no AI is configured, the daily cap is reached, or the call failed."""
-    if not _allowed():
+    if time.time() < STATUS["pause_until"] or not _allowed():
         return None
     try:
         if provider_name() == "gemini":
@@ -97,6 +99,15 @@ async def complete(system: str, messages: list[dict], schema: dict | None = None
             return await _gemini(system, messages, bool(schema))
         return await _claude(system, messages, schema)
     except Exception as e:
-        detail = e.response.text[:300] if isinstance(e, httpx.HTTPStatusError) else ""
-        log.warning("AI call failed (%s): %s %s", provider_name(), e, detail)
+        status = e.response.status_code if isinstance(e, httpx.HTTPStatusError) else None
+        detail = ""
+        if status:
+            try:
+                detail = (e.response.json().get("error") or {}).get("message", "")[:300]
+            except Exception:
+                detail = e.response.text[:300]
+        STATUS["last_error"] = f"{status or type(e).__name__}: {detail or str(e)[:200]}"
+        if status == 429:  # rate limit or quota: stop trying for a minute instead of slowing every request
+            STATUS["pause_until"] = time.time() + 60
+        log.warning("AI call failed (%s): %s", provider_name(), STATUS["last_error"])
         return None
