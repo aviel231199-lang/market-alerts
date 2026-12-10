@@ -123,7 +123,7 @@
     <p>עם חשבון, ההתראות וההעדפות שלך נשמרות רק לך. אין צורך במייל או בטלפון.</p>
     <div class="modal-tabs"><button type="button" class="is-selected" data-mode="login">התחברות</button><button type="button" data-mode="register">הרשמה</button></div>
     <form id="loginForm">
-      <label>שם משתמש<input name="username" autocomplete="username" required minlength="3" maxlength="30"></label>
+      <label>שם משתמש<input name="username" autocomplete="username" required minlength="2" maxlength="40" autocapitalize="none" autocorrect="off"></label>
       <label>סיסמה<input name="password" type="password" autocomplete="current-password" required minlength="6"></label>
       <div class="form-error" id="loginError" role="alert"></div>
       <div class="modal-actions"><button type="submit" class="btn-primary" id="loginSubmit">התחברות</button><button type="button" class="btn-secondary" data-close>ביטול</button></div>

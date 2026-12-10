@@ -158,7 +158,7 @@ async def meta():
 
 # ---- accounts (simple username + password; the session lives in an http-only cookie)
 SESSION_COOKIE = "session"
-USERNAME_RE = re.compile(r"^[\w\u0590-\u05FF.\-]{3,30}$")
+USERNAME_RE = re.compile(r"^[\w\u0590-\u05FF .@+\-]{2,40}$")
 
 
 def current_user(session: str | None) -> dict | None:
@@ -183,9 +183,9 @@ def _login_response(response: Response, user: dict) -> dict:
 
 @app.post("/api/auth/register")
 async def register(body: Credentials, response: Response):
-    name = body.username.strip()
+    name = " ".join(body.username.split())
     if not USERNAME_RE.match(name):
-        raise HTTPException(400, "שם משתמש: 3 עד 30 תווים, אותיות, מספרים, נקודה או מקף")
+        raise HTTPException(400, "שם משתמש: 2 עד 40 תווים (אותיות, מספרים, רווח, נקודה, מקף או @)")
     if len(body.password) < 6:
         raise HTTPException(400, "הסיסמה צריכה להיות באורך 6 תווים לפחות")
     user = store.create_user(name, body.password)
@@ -196,7 +196,7 @@ async def register(body: Credentials, response: Response):
 
 @app.post("/api/auth/login")
 async def login(body: Credentials, response: Response):
-    user = store.check_login(body.username.strip(), body.password)
+    user = store.check_login(" ".join(body.username.split()), body.password)
     if not user:
         raise HTTPException(401, "שם משתמש או סיסמה לא נכונים")
     return _login_response(response, user)
