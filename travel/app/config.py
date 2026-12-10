@@ -18,6 +18,7 @@ class Settings(BaseSettings):
 
     alert_interval_min: int = 180
     db_path: str = "travel.db"
+    database_url: str = ""  # PostgreSQL URL; when set it is used instead of the SQLite file
     currency: str = "ILS"
 
     # Self-transfer safety margins (minutes)

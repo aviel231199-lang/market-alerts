@@ -362,4 +362,4 @@ async def dislike(airline: str, session: str | None = Cookie(None)):
 
 @app.get("/health")
 async def health():
-    return {"ok": True}
+    return {"ok": True, "db": "postgres" if store.pg else "sqlite"}
