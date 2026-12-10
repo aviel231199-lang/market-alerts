@@ -45,8 +45,11 @@ async def setup() -> str | None:
         return None
     try:
         async with httpx.AsyncClient(timeout=20) as c:
-            me = (await c.get(_url("getMe"))).json().get("result") or {}
-            BOT["username"] = me.get("username")
+            body = (await c.get(_url("getMe"))).json()
+            if not body.get("ok"):
+                log.warning("telegram getMe failed: %s %s", body.get("error_code"), body.get("description"))
+                return None
+            BOT["username"] = (body.get("result") or {}).get("username")
             await c.post(_url("setMyCommands"), json={"commands": [{"command": k, "description": d} for k, d in COMMANDS]})
     except Exception as e:
         log.warning("telegram setup failed: %s", e)

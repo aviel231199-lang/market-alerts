@@ -1,8 +1,15 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        """Keys pasted on a phone often carry a space or a line break; drop them (and quotes around them)."""
+        return v.strip().strip('"').strip("'").strip() if isinstance(v, str) else v
 
     kiwi_api_key: str | None = None
     serpapi_key: str | None = None  # Google Flights live prices (serpapi.com, free monthly allowance)
