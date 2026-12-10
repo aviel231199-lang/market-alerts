@@ -1,311 +1,728 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>סוכן החופשות</title>
-<!-- Travelpayouts Drive (site verification + affiliate monetization) -->
-<script nowprocket data-noptimize="1" data-cfasync="false" data-wpfc-render="false" seraph-accel-crit="1" data-no-defer="1" data-cmp-ab="2">
-  (function () {
-      var script = document.createElement("script");
-      script.async = 1;
-      script.setAttribute("data-cmp-ab","2");
-      script.src = 'https://emrldtp.cc/NjE1MTY3.js?t=615167';
-      document.head.appendChild(script);
-  })();
-</script>
-<style>
-  :root { --bg:#f4f6fb; --card:#fff; --ink:#1b2333; --muted:#6b7488; --line:#e3e7ef; --brand:#0b6bcb; --brand2:#e8f1fc; --ok:#11845b; --warn:#b26a00; --warnbg:#fff6e6; --hot:#d93a2b; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--ink); }
-  header { background:linear-gradient(120deg,#0b6bcb,#0a4f96); color:#fff; padding:22px 20px 56px; }
-  header h1 { margin:0; font-size:26px; } header p { margin:6px 0 0; opacity:.85; }
-  main { max-width:1050px; margin:-40px auto 40px; padding:0 14px; }
-  .panel { background:var(--card); border-radius:14px; box-shadow:0 2px 10px rgba(20,30,60,.07); padding:16px; margin-bottom:16px; }
-  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
-  .tabs button { border:0; background:var(--brand2); color:var(--brand); padding:8px 14px; border-radius:20px; cursor:pointer; font-size:15px; }
-  .tabs button.on { background:var(--brand); color:#fff; }
-  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:end; }
-  .row > label { display:flex; flex-direction:column; font-size:13px; color:var(--muted); gap:4px; }
-  input, select { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
-  input[type=checkbox] { width:auto; }
-  .big { width:100%; font-size:17px; padding:12px 14px; }
-  .btn { background:var(--brand); color:#fff; border:0; border-radius:8px; padding:10px 18px; font-size:15px; cursor:pointer; }
-  .btn.ghost { background:var(--brand2); color:var(--brand); }
-  .btn.small { padding:6px 10px; font-size:13px; }
-  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
-  .chip { border:1px solid var(--line); background:#fff; border-radius:16px; padding:5px 11px; cursor:pointer; font-size:13px; }
-  .chip.on { background:var(--brand); border-color:var(--brand); color:#fff; }
-  .examples span { color:var(--brand); cursor:pointer; margin-left:12px; font-size:13px; white-space:nowrap; }
-  .rec { white-space:pre-line; background:#eef7f2; border-right:4px solid var(--ok); padding:12px 14px; border-radius:8px; line-height:1.6; }
-  .trip { display:grid; grid-template-columns:1fr auto; gap:6px 14px; border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-top:10px; background:#fff; }
-  .trip h3 { margin:0; font-size:18px; }
-  .price { font-size:24px; font-weight:700; color:var(--brand); text-align:left; font-variant-numeric:tabular-nums; }
-  .price small { display:block; font-size:12px; color:var(--muted); font-weight:400; }
-  .leg { font-size:14px; color:var(--ink); margin-top:4px; }
-  .leg b { color:var(--muted); font-weight:500; margin-left:6px; }
-  .badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:10px; margin-left:6px; background:var(--brand2); color:var(--brand); }
-  .badge.direct { background:#e7f6ef; color:var(--ok); }
-  .badge.self { background:var(--warnbg); color:var(--warn); }
-  .warn { grid-column:1/-1; font-size:13px; color:var(--warn); background:var(--warnbg); padding:6px 10px; border-radius:8px; }
-  .actions { grid-column:1/-1; display:flex; gap:8px; flex-wrap:wrap; }
-  .pkgs { grid-column:1/-1; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; }
-  .pkg { border:1px solid var(--line); border-radius:10px; padding:10px; font-size:14px; }
-  .pkg h4 { margin:0 0 4px; } .pkg .tot { font-size:20px; font-weight:700; color:var(--brand); }
-  .muted { color:var(--muted); font-size:13px; }
-  .alert-item { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding:8px 0; }
-  .status { font-size:12px; color:var(--muted); margin-top:6px; }
-  .hidden { display:none; }
-  .spinner { color:var(--muted); padding:20px; text-align:center; }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>סוכן החופשות: טיסות וחופשות בזול באופן עצמאי</title>
+  <!-- Travelpayouts Drive (site verification + affiliate monetization) -->
+  <script nowprocket data-noptimize="1" data-cfasync="false" data-wpfc-render="false" seraph-accel-crit="1" data-no-defer="1" data-cmp-ab="2">
+    (function () {
+        var script = document.createElement("script");
+        script.async = 1;
+        script.setAttribute("data-cmp-ab","2");
+        script.src = 'https://emrldtp.cc/NjE1MTY3.js?t=615167';
+        document.head.appendChild(script);
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-page: #ffffff;
+      --bg-card: #f7f5f8;
+      --bg-soft: #f7f5f7;
+      --bg-navy: #0e1c38;
+      --bg-navy-field: #192b4b;
+      --bg-hero-fallback: #738488;
+
+      --ink-primary: #0e1c38;
+      --ink-body: #555b66;
+      --ink-muted: #777777;
+      --ink-placeholder: #666666;
+      --ink-secondary: #8c9eb6;
+
+      --accent-blue: #0597eb;
+      --accent-blue-hover: #0483cc;
+      --accent-direct: #079af0;
+      --accent-telegram: #009ded;
+      --accent-green: #08793b;
+
+      --border-light: #e9e9e9;
+      --border-mid: #d3d3d3;
+      --border-divider: #e4e2e7;
+
+      --radius-pill: 999px;
+      --radius-card: 30px;
+      --radius-glass: 28px;
+      --radius-btn-outline: 8px;
+
+      --font-sans: 'Roboto', 'Heebo', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .container { width: min(1188px, 90%); margin-inline: auto; }
+
+    /* Header */
+    .site-header { height: 84px; background: var(--bg-page); display: flex; align-items: center; }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink-primary); }
+    .brand-wordmark { font-size: 28px; font-weight: 700; letter-spacing: -0.8px; line-height: 1; }
+    .header-actions { display: flex; align-items: center; gap: 14px; }
+    .btn-telegram-top {
+      display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px;
+      border-radius: var(--radius-pill); background: var(--bg-card); color: var(--ink-primary);
+      font-family: inherit; font-size: 15px; font-weight: 500; text-decoration: none; border: none; cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+    .btn-telegram-top svg { color: var(--accent-telegram); }
+    .btn-telegram-top:hover { background: #eceaf0; }
+
+    /* Hero Stage */
+    .hero-stage { position: relative; background-color: var(--bg-hero-fallback); overflow: hidden; padding: 44px 0 52px; }
+    .hero-bg {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 25%;
+      transform: scale(1.03); animation: heroSettle 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .hero-scrim {
+      position: absolute; inset: 0;
+      background: linear-gradient(120deg, rgba(14, 28, 56, 0.78) 0%, rgba(14, 28, 56, 0.56) 55%, rgba(14, 28, 56, 0.68) 100%);
+    }
+    .hero-content { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 28px; }
+
+    /* Mission Card */
+    .mission-card {
+      background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.22); border-radius: var(--radius-glass); padding: 28px 34px;
+      max-width: 820px; color: #ffffff; opacity: 0; transform: translateY(12px);
+      animation: fadeUp 550ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
+    }
+    .mission-title { font-size: clamp(30px, 3.6vw, 44px); font-weight: 600; letter-spacing: -0.6px; line-height: 1.2; margin-bottom: 12px; }
+    .mission-text { font-size: clamp(18px, 1.6vw, 21px); font-weight: 300; line-height: 1.55; color: rgba(255, 255, 255, 0.94); }
+
+    /* Search Pill */
+    .search-form {
+      display: flex; align-items: center; gap: 14px; background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: var(--radius-pill);
+      padding: 10px 22px 10px 10px; max-width: 820px; opacity: 0; transform: translateY(10px);
+      animation: fadeUp 500ms cubic-bezier(0.22, 1, 0.36, 1) 280ms forwards;
+    }
+    .search-icon { color: var(--ink-muted); flex-shrink: 0; }
+    .search-input {
+      flex: 1; border: none; background: transparent; font-family: inherit; font-size: 18px; font-weight: 400;
+      color: var(--ink-primary); outline: none; min-width: 0;
+    }
+    .search-input::placeholder { color: var(--ink-placeholder); }
+    .btn-search {
+      background: var(--accent-blue); color: #ffffff; border: none; border-radius: var(--radius-pill);
+      padding: 14px 32px; font-family: inherit; font-size: 17px; font-weight: 500; cursor: pointer; flex-shrink: 0;
+      transition: background-color 150ms ease, transform 120ms ease;
+    }
+    .btn-search:hover { background: var(--accent-blue-hover); }
+    .btn-search:active { transform: scale(0.98); }
+
+    /* Main App Workspace */
+    .workspace { padding: 44px 0 80px; }
+
+    /* Tabs */
+    .tabs-bar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px;
+      border-bottom: 1px solid var(--border-divider); padding-bottom: 16px; margin-bottom: 32px;
+    }
+    .tabs-list { display: flex; align-items: center; gap: 32px; flex-wrap: wrap; }
+    .tab-btn {
+      position: relative; display: inline-flex; align-items: center; gap: 8px; background: none; border: none;
+      font-family: inherit; font-size: 18px; font-weight: 400; color: var(--ink-muted); cursor: pointer;
+      padding: 6px 0; transition: color 180ms ease;
+    }
+    .tab-btn:hover { color: var(--ink-primary); }
+    .tab-btn.is-active { color: var(--ink-primary); font-weight: 600; }
+    .tab-btn.is-active::after {
+      content: ''; position: absolute; right: 0; left: 0; bottom: -17px; height: 2px; background: var(--ink-primary);
+    }
+    .results-count { font-size: 16px; color: var(--ink-muted); }
+
+    /* Inline Panel for Advanced Search / Alerts / Preferences */
+    .context-panel { display: none; margin-bottom: 32px; border-radius: var(--radius-card); padding: 28px 32px; background: var(--bg-card); }
+    .context-panel.is-open { display: block; animation: fadeUp 260ms ease forwards; }
+    .context-panel.is-navy { background: var(--bg-navy); color: #ffffff; }
+    .panel-row { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+    .panel-title { font-size: 22px; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+    .filter-pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: var(--radius-pill);
+      background: #ffffff; border: 1px solid var(--border-light); font-family: inherit; font-size: 16px;
+      color: var(--ink-primary); cursor: pointer; transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .filter-pill.is-selected { background: var(--ink-primary); color: #ffffff; border-color: var(--ink-primary); }
+    .navy-input {
+      background: var(--bg-navy-field); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-pill);
+      padding: 13px 20px; color: #ffffff; font-family: inherit; font-size: 16px; min-width: 240px; outline: none;
+    }
+    .navy-input::placeholder { color: var(--ink-secondary); }
+
+    /* Real search controls, in the same system as the pills */
+    .panel-sub { font-size: 16px; color: var(--ink-muted); margin: 18px 0 10px; }
+    .light-field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--ink-muted); }
+    .light-input {
+      background: #ffffff; border: 1px solid var(--border-light); border-radius: var(--radius-pill);
+      padding: 10px 18px; font-family: inherit; font-size: 16px; color: var(--ink-primary); outline: none; min-width: 0;
+    }
+    .light-input:focus { border-color: var(--ink-primary); }
+    .light-input.is-short { width: 110px; }
+    .panel-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
+    .panel-note { font-size: 16px; line-height: 1.55; color: var(--ink-body); margin-bottom: 18px; max-width: 760px; }
+    .context-panel.is-navy .panel-note { color: var(--ink-secondary); }
+    .alert-list { margin-top: 22px; display: flex; flex-direction: column; }
+    .alert-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 14px 0; border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .alert-name { font-size: 17px; font-weight: 500; }
+    .alert-desc { font-size: 14px; color: var(--ink-secondary); }
+    .btn-ghost-navy {
+      background: transparent; color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: var(--radius-pill);
+      padding: 10px 20px; font-family: inherit; font-size: 15px; cursor: pointer; transition: border-color 150ms ease;
+    }
+    .btn-ghost-navy:hover { border-color: #ffffff; }
+    .prefs-list { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+
+    /* Recommendation */
+    .rec-block {
+      background: var(--bg-card); border-radius: var(--radius-card); padding: 24px 32px; margin-bottom: 32px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .rec-query { font-size: 15px; color: var(--ink-muted); }
+    .rec-text { font-size: 18px; line-height: 1.6; color: var(--ink-body); white-space: pre-line; }
+    .rec-block .panel-actions { margin-top: 4px; }
+
+    /* Flight Cards Grid */
+    .flights-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+    .flight-card {
+      background: var(--bg-card); border-radius: var(--radius-card); padding: 28px; display: flex; flex-direction: column;
+      gap: 20px; transition: transform 200ms ease; opacity: 0; transform: translateY(16px);
+      animation: fadeUp 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .flight-card:nth-child(1) { animation-delay: 80ms; }
+    .flight-card:nth-child(2) { animation-delay: 170ms; }
+    .flight-card:nth-child(3) { animation-delay: 260ms; }
+    .flight-card:hover { transform: translateY(-3px); }
+    .flight-card:hover .btn-book { border-color: var(--ink-primary); }
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .destination-name { font-size: 24px; font-weight: 600; line-height: 1.2; color: var(--ink-primary); }
+    .flight-dates { font-size: 15px; color: var(--ink-muted); margin-top: 4px; }
+    .price-block { text-align: left; flex-shrink: 0; }
+    .price-amount { font-size: 28px; font-weight: 700; line-height: 1.1; color: var(--ink-primary); }
+    .tag-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .stop-tag { display: inline-flex; align-items: center; padding: 5px 14px; border-radius: var(--radius-pill); font-size: 14px; font-weight: 500; }
+    .stop-tag.is-direct { background: var(--accent-direct); color: #ffffff; }
+    .stop-tag.is-stops { background: #ffffff; color: var(--ink-muted); }
+    .airline-label { font-size: 14px; color: var(--ink-muted); }
+
+    /* Flight Legs */
+    .legs-list {
+      display: flex; flex-direction: column; gap: 12px; padding: 16px 0;
+      border-top: 1px solid var(--border-divider); border-bottom: 1px solid var(--border-divider);
+    }
+    .leg-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .leg-dir { font-size: 14px; font-weight: 500; color: var(--ink-muted); min-width: 38px; }
+    .leg-times { font-size: 16px; font-weight: 500; color: var(--ink-primary); direction: ltr; unicode-bidi: isolate; }
+    .leg-duration { background: #ffffff; border-radius: var(--radius-pill); padding: 4px 12px; font-size: 13px; color: var(--ink-muted); white-space: nowrap; }
+    .card-warn { font-size: 14px; line-height: 1.5; color: var(--ink-body); }
+
+    /* Card Actions */
+    .card-actions { display: flex; align-items: center; gap: 12px; margin-top: auto; }
+    .btn-package {
+      flex: 1; background: var(--ink-primary); color: #ffffff; border: none; border-radius: var(--radius-pill);
+      padding: 12px 18px; font-family: inherit; font-size: 16px; font-weight: 500; cursor: pointer;
+      transition: background-color 150ms ease, transform 120ms ease;
+    }
+    .btn-package:hover { background: #1b2f59; }
+    .btn-book {
+      flex: 1; background: #ffffff; color: var(--ink-primary); border: 1px solid var(--border-mid);
+      border-radius: var(--radius-btn-outline); padding: 11px 18px; font-family: inherit; font-size: 16px; font-weight: 500;
+      cursor: pointer; transition: border-color 180ms ease, background-color 150ms ease;
+      text-align: center; text-decoration: none;
+    }
+    .btn-book:hover { border-color: var(--ink-primary); background: #faf9fb; }
+    .btn-choose {
+      align-self: center; background: none; border: none; font-family: inherit; font-size: 14px;
+      color: var(--ink-muted); cursor: pointer; padding: 0;
+    }
+    .btn-choose:hover { color: var(--ink-primary); }
+
+    /* Packages inside a card */
+    .pkg-list { display: flex; flex-direction: column; gap: 10px; }
+    .pkg-list:empty { display: none; }
+    .pkg { background: #ffffff; border-radius: 20px; padding: 14px 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--ink-muted); }
+    .pkg-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    .pkg-label { font-size: 16px; font-weight: 600; color: var(--ink-primary); }
+    .pkg-total { font-size: 20px; font-weight: 700; color: var(--ink-primary); }
+    .pkg a { color: var(--accent-blue); text-decoration: none; }
+
+    /* Empty state */
+    .empty-state {
+      grid-column: 1 / -1; background: var(--bg-card); border-radius: var(--radius-card); padding: 40px;
+      text-align: center; font-size: 18px; color: var(--ink-muted);
+    }
+    .data-status { margin-top: 40px; font-size: 14px; color: var(--ink-muted); }
+
+    /* Toast Feedback */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--bg-navy); color: #ffffff; padding: 14px 26px; border-radius: var(--radius-pill);
+      font-size: 16px; font-weight: 500; opacity: 0; pointer-events: none;
+      transition: opacity 200ms ease, transform 200ms ease; z-index: 50; max-width: 90vw; text-align: center;
+    }
+    .toast.is-visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @keyframes heroSettle { from { transform: scale(1.04); } to { transform: scale(1); } }
+    @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+
+    /* Responsive */
+    @media (max-width: 1060px) {
+      .flights-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 720px) {
+      .site-header { height: 72px; }
+      .brand-wordmark { font-size: 22px; }
+      .btn-telegram-top span { display: none; }
+      .hero-stage { padding: 28px 0 36px; }
+      .mission-card { padding: 22px; }
+      .search-form { flex-direction: column; align-items: stretch; border-radius: 24px; padding: 14px; }
+      .search-icon { display: none; }
+      .btn-search { width: 100%; }
+      .tabs-list { gap: 20px; }
+      .flights-grid { grid-template-columns: 1fr; }
+      .context-panel, .rec-block { padding: 22px; }
+      .navy-input { min-width: 0; width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .hero-bg, .mission-card, .search-form, .flight-card { animation: none; opacity: 1; transform: none; }
+    }
+  </style>
 </head>
 <body>
-<header>
-  <h1>✈️ סוכן החופשות</h1>
-  <p>טיסות וחבילות בזול: חיפוש גמיש, קונקשנים חכמים והתראות על דילים</p>
-  <div class="status" id="status" style="color:#cfe3fb"></div>
-</header>
-<main>
-  <div class="panel">
-    <div class="tabs" id="tabs">
-      <button data-tab="ask" class="on">💬 חיפוש חופשי</button>
-      <button data-tab="adv">🔎 חיפוש מתקדם</button>
-      <button data-tab="deals">🔥 דילים חמים</button>
-      <button data-tab="alerts">🔔 התראות</button>
-      <button data-tab="prefs">⚙️ העדפות</button>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand" aria-label="סוכן החופשות: דף הבית">
+        <svg width="36" height="28" viewBox="0 0 38 30" fill="none" aria-hidden="true">
+          <path d="M5 5H27V25" stroke="#0e1c38" stroke-width="5" stroke-linecap="square"/>
+          <path d="M13 13H19V25" stroke="#0e1c38" stroke-width="4" stroke-linecap="square"/>
+        </svg>
+        <span class="brand-wordmark">סוכן החופשות</span>
+      </a>
+
+      <div class="header-actions">
+        <button type="button" class="btn-telegram-top" id="topTelegramBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+          <span>התראות בטלגרם</span>
+        </button>
+      </div>
     </div>
+  </header>
 
-    <section id="tab-ask">
-      <div class="row">
-        <input id="askText" class="big" placeholder='למשל: סופ"ש ביוון בפברואר עד 900 ש"ח לזוג'>
+  <!-- Hero: Mission Card + Free-text Search -->
+  <section class="hero-stage">
+    <img
+      class="hero-bg"
+      src="https://images.tryjuice.ai/assets/gen_G8m9LNSPVA3WGd16znU7bkUu/0.jpg"
+      alt="אישה מחייכת עם שיער מתולתל כהה בסוודר אוכרה חם מחזיקה סמארטפון ומביטה בו"
+    >
+    <div class="hero-scrim" aria-hidden="true"></div>
+
+    <div class="container hero-content">
+      <div class="mission-card">
+        <h1 class="mission-title">טיסות וחופשות בזול, בלי סוכנים</h1>
+        <p class="mission-text">
+          עוזרים לך למצוא טיסות וחופשות בזול באופן עצמאי, לתפוס את המחירים הנמוכים ביותר בזמן אמת ולקבל התראות על דילים חמים ישירות לטלגרם.
+        </p>
       </div>
-      <div class="row" style="margin-top:10px">
-        <button class="btn" onclick="ask()">חפש</button>
-        <button class="btn ghost" onclick="watchText()">🔔 עקוב והתרע לי</button>
-      </div>
-      <p class="examples muted">דוגמאות:
-        <span>שבוע בתאילנד במרץ לזוג</span>
-        <span>סופ"ש זול באירופה החודש</span>
-        <span>לכל מקום עד 600 ש"ח בינואר</span>
-        <span>אילת 3 לילות בפברואר</span>
-        <span>רומא טיסה ישירה במאי</span>
-      </p>
-    </section>
 
-    <section id="tab-adv" class="hidden">
-      <div class="muted">יעדים (אפשר לבחור כמה):</div>
-      <div class="chips" id="regionChips"></div>
-      <div class="chips" id="airportChips"></div>
-      <div class="row">
-        <label>יציאה מ<input type="date" id="dFrom"></label>
-        <label>עד<input type="date" id="dTo"></label>
-        <label>לילות<span><input type="number" id="nMin" value="3" min="1" style="width:60px"> – <input type="number" id="nMax" value="7" min="1" style="width:60px"></span></label>
-        <label>תקציב מקסימלי (₪)<input type="number" id="maxPrice" placeholder="ללא" style="width:110px"></label>
-        <label>נוסעים<input type="number" id="adults" value="1" min="1" style="width:60px"></label>
-        <label>עצירות<select id="maxStops"><option value="0">ישיר בלבד</option><option value="1">עד 1</option><option value="2" selected>עד 2</option></select></label>
-        <label>מיון<select id="sort"><option value="best">הכי משתלם</option><option value="cheapest">הכי זול</option><option value="fastest">הכי מהיר</option></select></label>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <label style="flex-direction:row;align-items:center"><input type="checkbox" id="selfT" checked> קונקשנים עצמאיים (כרטיסים נפרדים)</label>
-        <label style="flex-direction:row;align-items:center"><input type="checkbox" id="oneWay"> כיוון אחד</label>
-        <label style="flex-direction:row;align-items:center"><input type="checkbox" id="weekends"> סופי שבוע בלבד</label>
-        <button class="btn" onclick="advSearch()">חפש</button>
-        <button class="btn ghost" onclick="advWatch()">🔔 שמור כהתראה</button>
-      </div>
-    </section>
-
-    <section id="tab-deals" class="hidden">
-      <div class="row">
-        <label>טווח ימים<select id="dealDays"><option>30</option><option selected>60</option><option>90</option></select></label>
-        <label>עד מחיר (₪)<input type="number" id="dealMax" placeholder="ללא" style="width:110px"></label>
-        <label style="flex-direction:row;align-items:center"><input type="checkbox" id="dealWeekend"> סופ"ש בלבד</label>
-        <button class="btn" onclick="deals()">הצג דילים</button>
-      </div>
-    </section>
-
-    <section id="tab-alerts" class="hidden">
-      <p class="muted">ההתראות נבדקות אוטומטית ונשלחות לטלגרם. התראה נשלחת כשהמחיר מגיע ליעד שלך, או כשהוא יורד בלפחות 15% מתחת למחיר הרגיל לפי היסטוריית המחירים.</p>
-      <div class="row"><label>Telegram chat id (שלח /start לבוט כדי לקבל)<input id="chatId" placeholder="אופציונלי"></label>
-        <button class="btn ghost" onclick="checkNow()">בדוק עכשיו</button></div>
-      <div id="alertList" style="margin-top:10px"></div>
-    </section>
-
-    <section id="tab-prefs" class="hidden">
-      <p class="muted">המערכת לומדת ממה שאתה בוחר (כפתור "בחרתי בזה"), ומשנה את הדירוג בהתאם.</p>
-      <div id="prefsBox"></div>
-      <div class="row" style="margin-top:10px"><label>חברה שלא אוהב (קוד, למשל FR)<input id="dislikeCode" style="width:90px"></label>
-        <button class="btn ghost" onclick="dislike()">הוסף</button></div>
-    </section>
-  </div>
-
-  <div id="results"></div>
-</main>
-
-<script>
-const $ = s => document.querySelector(s);
-let META = {}, LAST = [], selected = new Set(["anywhere"]);
-const fmt = n => Math.round(n).toLocaleString("he-IL");
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const t = s => new Date(s).toLocaleString("he-IL", {weekday:"short", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
-const ap = c => META.airports?.[c] || c;
-
-async function api(path, body, method) {
-  const r = await fetch(path, {method: method || (body ? "POST" : "GET"), headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
-  if (!r.ok) throw new Error(await r.text());
-  return r.json();
-}
-
-document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
-  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
-  document.querySelectorAll("main section").forEach(s => s.classList.toggle("hidden", s.id !== "tab-" + b.dataset.tab));
-  if (b.dataset.tab === "alerts") loadAlerts();
-  if (b.dataset.tab === "prefs") loadPrefs();
-});
-document.querySelectorAll(".examples span").forEach(s => s.onclick = () => { $("#askText").value = s.textContent; ask(); });
-$("#askText").addEventListener("keydown", e => { if (e.key === "Enter") ask(); });
-
-function renderChips() {
-  const mk = (code, label) => `<span class="chip ${selected.has(code) ? "on" : ""}" data-c="${code}">${esc(label)}</span>`;
-  $("#regionChips").innerHTML = Object.entries(META.regions).map(([k, v]) => mk(k, v)).join("");
-  $("#airportChips").innerHTML = Object.entries(META.airports).filter(([k]) => k !== "TLV").map(([k, v]) => mk(k, v)).join("");
-  document.querySelectorAll(".chip").forEach(c => c.onclick = () => {
-    const k = c.dataset.c;
-    if (k === "anywhere") selected = new Set(["anywhere"]);
-    else { selected.delete("anywhere"); selected.has(k) ? selected.delete(k) : selected.add(k); if (!selected.size) selected.add("anywhere"); }
-    renderChips();
-  });
-}
-
-function legHtml(it, title) {
-  if (!it) return "";
-  const segs = it.segments;
-  const route = [segs[0].origin, ...segs.map(s => s.destination)].map(ap).join(" ← ");
-  const badge = it.self_transfer ? `<span class="badge self">קונקשן עצמאי · ${it.tickets} כרטיסים</span>`
-    : it.stops === 0 ? `<span class="badge direct">ישיר</span>` : `<span class="badge">${it.stops} עצירות</span>`;
-  const air = [...new Set(segs.map(s => s.airline))].join(", ");
-  return `<div class="leg"><b>${title}</b>${t(segs[0].depart)} · ${esc(route)} · ${Math.floor(it.duration_min / 60)}ש' ${it.duration_min % 60}ד' · ${esc(air)} ${badge}</div>`;
-}
-
-function tripHtml(tr, i) {
-  const warns = [...(tr.outbound.warnings || []), ...((tr.inbound && tr.inbound.warnings) || [])];
-  const link = tr.outbound.booking_links?.[0];
-  return `<div class="trip" id="trip-${i}">
-    <div><h3>${esc(tr.destination_name || ap(tr.destination))}</h3>
-      ${legHtml(tr.outbound, "הלוך")}${legHtml(tr.inbound, "חזור")}
-      <div class="muted">${tr.nights ? tr.nights + " לילות" : "כיוון אחד"}</div></div>
-    <div class="price">${fmt(tr.total_price)} ₪<small>ציון ${fmt(tr.score)}</small></div>
-    ${warns.length ? `<div class="warn">⚠️ ${[...new Set(warns)].map(esc).join("<br>⚠️ ")}</div>` : ""}
-    <div class="actions">
-      <button class="btn small" onclick="packages(${i})">🏨 בנה חבילה</button>
-      <button class="btn small ghost" onclick="choose(${i})">👍 בחרתי בזה</button>
-      ${link ? `<a class="btn small ghost" href="${esc(link)}" target="_blank" rel="noopener">להזמנה ↗</a>` : ""}
+      <form class="search-form" id="searchForm" role="search" aria-label="חיפוש טיסות חופשי">
+        <svg class="search-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          type="text"
+          id="askText"
+          class="search-input"
+          placeholder='למשל: סופ"ש ביוון בפברואר עד 500 ש"ח'
+          aria-label="חיפוש חופשי של טיסה או חופשה"
+        >
+        <button type="submit" class="btn-search">חיפוש</button>
+      </form>
     </div>
-    <div class="pkgs" id="pkgs-${i}"></div>
-  </div>`;
-}
+  </section>
 
-function render(trips, rec, note) {
-  LAST = trips;
-  $("#results").innerHTML = `<div class="panel">
-    ${note ? `<div class="muted" style="margin-bottom:8px">${note}</div>` : ""}
-    ${rec ? `<div class="rec">${esc(rec)}</div>` : ""}
-    ${trips.length ? trips.map(tripHtml).join("") : `<p class="muted">לא נמצאו תוצאות. נסה להרחיב את החיפוש.</p>`}
-  </div>`;
-}
+  <!-- Workspace: Tabs + Flight Results -->
+  <main class="workspace">
+    <div class="container">
+      <div class="tabs-bar">
+        <div class="tabs-list" role="tablist" aria-label="ניווט חיפוש">
+          <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab="deals">דילים חמים</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="advanced">חיפוש מתקדם</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="alerts">התראות</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="prefs">העדפות</button>
+        </div>
+        <span class="results-count" id="resultsCount"></span>
+      </div>
 
-function loading() { $("#results").innerHTML = `<div class="panel spinner">מחפש את הדילים הכי טובים…</div>`; }
+      <!-- Context Panel: Hot deals -->
+      <div class="context-panel is-open" id="panel-deals">
+        <div class="panel-title">דילים חמים מתל אביב</div>
+        <div class="panel-row">
+          <button type="button" class="filter-pill" data-days="30">30 הימים הקרובים</button>
+          <button type="button" class="filter-pill is-selected" data-days="60">60 יום</button>
+          <button type="button" class="filter-pill" data-days="90">90 יום</button>
+          <button type="button" class="filter-pill" id="dealWeekend">סופ"ש בלבד</button>
+          <input type="number" class="light-input is-short" id="dealMax" placeholder="עד ₪" aria-label="מחיר מקסימלי">
+        </div>
+      </div>
 
-function describe(q) {
-  const d = q.destination.map(x => META.regions[x] || ap(x)).join(", ");
-  return `הבנתי: ${d} · יציאה ${q.date_from} עד ${q.date_to}` + (q.nights_min ? ` · ${q.nights_min}-${q.nights_max} לילות` : " · כיוון אחד")
-    + (q.max_price ? ` · עד ${fmt(q.max_price)} ₪` : "") + (q.adults > 1 ? ` · ${q.adults} נוסעים` : "") + (q.weekends_only ? " · סופ\"ש" : "");
-}
+      <!-- Context Panel: Advanced Search -->
+      <div class="context-panel" id="panel-advanced">
+        <div class="panel-title">חיפוש מתקדם</div>
+        <div class="panel-sub">לאן? (אפשר לבחור כמה יעדים)</div>
+        <div class="panel-row" id="regionChips"></div>
+        <div class="panel-sub">או עיר מסוימת</div>
+        <div class="panel-row" id="airportChips"></div>
+        <div class="panel-sub">מתי ובכמה?</div>
+        <div class="panel-row">
+          <label class="light-field">יציאה מתאריך<input type="date" class="light-input" id="dFrom"></label>
+          <label class="light-field">עד תאריך<input type="date" class="light-input" id="dTo"></label>
+          <label class="light-field">מינימום לילות<input type="number" class="light-input is-short" id="nMin" value="3" min="1"></label>
+          <label class="light-field">מקסימום לילות<input type="number" class="light-input is-short" id="nMax" value="7" min="1"></label>
+          <label class="light-field">תקציב מקסימלי (₪)<input type="number" class="light-input is-short" id="maxPrice" placeholder="ללא"></label>
+          <label class="light-field">נוסעים<input type="number" class="light-input is-short" id="adults" value="1" min="1"></label>
+        </div>
+        <div class="panel-sub">עצירות</div>
+        <div class="panel-row">
+          <button type="button" class="filter-pill" data-stops="0">טיסות ישירות בלבד</button>
+          <button type="button" class="filter-pill" data-stops="1">עד עצירה אחת</button>
+          <button type="button" class="filter-pill is-selected" data-stops="2">עד 2 עצירות</button>
+        </div>
+        <div class="panel-sub">מיון ואפשרויות</div>
+        <div class="panel-row">
+          <button type="button" class="filter-pill is-selected" data-sort="best">הכי משתלם</button>
+          <button type="button" class="filter-pill" data-sort="cheapest">הכי זול</button>
+          <button type="button" class="filter-pill" data-sort="fastest">הכי מהיר</button>
+          <button type="button" class="filter-pill is-selected" data-toggle="selfT">קונקשנים עצמאיים</button>
+          <button type="button" class="filter-pill" data-toggle="oneWay">כיוון אחד</button>
+          <button type="button" class="filter-pill" data-toggle="weekends">סופי שבוע בלבד</button>
+        </div>
+        <div class="panel-actions">
+          <button type="button" class="btn-search" id="advSearchBtn">חיפוש</button>
+          <button type="button" class="btn-book" id="advWatchBtn" style="flex:0;white-space:nowrap">שמור כהתראה</button>
+        </div>
+      </div>
 
-async function ask() {
-  const text = $("#askText").value.trim(); if (!text) return;
-  loading();
-  try { const r = await api("/api/ask", {text}); window.LASTQ = r.query; render(r.trips, r.recommendation, describe(r.query)); }
-  catch (e) { $("#results").innerHTML = `<div class="panel">שגיאה: ${esc(e.message)}</div>`; }
-}
+      <!-- Context Panel: Telegram Alerts -->
+      <div class="context-panel is-navy" id="panel-alerts">
+        <div class="panel-title">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#009ded" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+          התראות בזמן אמת בטלגרם
+        </div>
+        <p class="panel-note">כתבו לאן ובכמה, והמערכת תבדוק את המחירים כל כמה שעות. התראה נשלחת כשהמחיר מגיע לתקציב שלכם, או כשהוא יורד לפחות ב־15 אחוז מתחת למחיר הרגיל.</p>
+        <form class="panel-row" id="alertForm">
+          <input type="text" class="navy-input" id="alertText" placeholder='יעד ותקציב (למשל: יוון עד 500 ש"ח)' required>
+          <input type="text" class="navy-input" id="chatId" placeholder="מזהה צ'אט בטלגרם (לא חובה)">
+          <button type="submit" class="btn-search">הפעל התראה</button>
+          <button type="button" class="btn-ghost-navy" id="checkNowBtn">בדוק עכשיו</button>
+        </form>
+        <div class="alert-list" id="alertList"></div>
+      </div>
 
-function advQuery() {
-  const ow = $("#oneWay").checked;
-  return { destination: [...selected], date_from: $("#dFrom").value, date_to: $("#dTo").value,
-    nights_min: ow ? null : +$("#nMin").value, nights_max: ow ? null : +$("#nMax").value,
-    max_price: +$("#maxPrice").value || null, adults: +$("#adults").value || 1, max_stops: +$("#maxStops").value,
-    allow_self_transfer: $("#selfT").checked, weekends_only: $("#weekends").checked, sort: $("#sort").value };
-}
+      <!-- Context Panel: Preferences -->
+      <div class="context-panel" id="panel-prefs">
+        <div class="panel-title">העדפות חיפוש</div>
+        <p class="panel-note">המערכת לומדת ממה שאתם בוחרים (כפתור "בחרתי בזה" בכל תוצאה) ומדרגת את התוצאות בהתאם.</p>
+        <div class="prefs-list" id="prefsBox"></div>
+        <div class="panel-row">
+          <label class="light-field">חברת תעופה שלא תרצו לטוס איתה (קוד, למשל FR)<input class="light-input is-short" id="dislikeCode"></label>
+          <button type="button" class="btn-book" id="dislikeBtn" style="flex:0;align-self:flex-end">הוסף</button>
+        </div>
+      </div>
 
-async function advSearch() {
-  loading(); const q = advQuery(); window.LASTQ = q;
-  try { const r = await api("/api/search", q); render(r.trips, r.recommendation, describe(q)); }
-  catch (e) { $("#results").innerHTML = `<div class="panel">שגיאה: ${esc(e.message)}</div>`; }
-}
+      <div id="recBox"></div>
 
-async function deals() {
-  loading();
-  const p = new URLSearchParams({days: $("#dealDays").value, weekends: $("#dealWeekend").checked});
-  if ($("#dealMax").value) p.set("max_price", $("#dealMax").value);
-  const r = await api("/api/deals?" + p); window.LASTQ = {adults: 1};
-  render(r.trips, "", "🔥 היעד הכי זול לכל עיר, הלוך-חזור מתל אביב");
-}
+      <!-- Flight Results Grid -->
+      <section class="flights-grid" id="results" aria-label="תוצאות טיסה"></section>
 
-async function packages(i) {
-  const box = $("#pkgs-" + i); box.innerHTML = `<span class="muted">בונה חבילות…</span>`;
-  const tripAdults = window.LASTQ?.adults || 1;
-  const r = await api("/api/packages", {trip: LAST[i], adults: Math.max(2, tripAdults), trip_adults: tripAdults});
-  box.innerHTML = r.packages.map(p => `<div class="pkg"><h4>${esc(p.label)}</h4>
-    <div>${esc(p.hotel.name)} · ${"★".repeat(p.hotel.stars)} · ציון ${p.hotel.rating}</div>
-    <div class="muted">${fmt(p.hotel.price_per_night)} ₪ ללילה · ${p.nights} לילות</div>
-    <div class="muted">${Object.entries(p.extras).map(([k, v]) => `${esc(k)}: ${fmt(v)} ₪`).join("<br>")}</div>
-    <div class="tot">${fmt(p.total)} ₪ <span class="muted">(${fmt(p.per_person)} לאדם)</span></div>
-    <a href="${esc(p.hotel.link)}" target="_blank" rel="noopener" class="muted">חפש מלון ↗</a></div>`).join("");
-}
+      <div class="data-status" id="status"></div>
+    </div>
+  </main>
 
-const brief = tr => ({price: tr.total_price, duration_min: tr.outbound.duration_min + (tr.inbound?.duration_min || 0),
-  stops: tr.outbound.stops + (tr.inbound?.stops || 0), self_transfer: !!(tr.outbound.self_transfer || tr.inbound?.self_transfer)});
-async function choose(i) {
-  const p = await api("/api/feedback", {chosen: brief(LAST[i]), alternatives: LAST.filter((_, j) => j !== i).slice(0, 10).map(brief)});
-  $("#trip-" + i).querySelector(".actions").insertAdjacentHTML("beforeend", `<span class="muted">✓ נלמד: שווי שעה עבורך ≈ ${fmt(p.time_value)} ₪</span>`);
-}
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-async function watchText() {
-  const text = $("#askText").value.trim(); if (!text) return;
-  const a = await api("/api/alerts/from-text", {text, chat_id: $("#chatId").value || null});
-  alert(`✅ התראה #${a.id} נשמרה`);
-}
-async function advWatch() {
-  const q = advQuery(); const name = prompt("שם להתראה:", "דיל " + q.destination.join(", ")); if (!name) return;
-  await api("/api/alerts", {name, query: q, target_price: q.max_price, chat_id: $("#chatId").value || null});
-  alert("✅ ההתראה נשמרה");
-}
-async function loadAlerts() {
-  const list = await api("/api/alerts");
-  $("#alertList").innerHTML = list.length ? list.map(a => `<div class="alert-item"><div><b>#${a.id} ${esc(a.name)}</b>
-    <div class="muted">${describe(a.query)}${a.target_price ? "" : " · ירידה של " + a.drop_pct + "% מהרגיל"}</div></div>
-    <button class="btn small ghost" onclick="delAlert(${a.id})">מחק</button></div>`).join("") : `<p class="muted">אין התראות עדיין.</p>`;
-}
-async function delAlert(id) { await api("/api/alerts/" + id, null, "DELETE"); loadAlerts(); }
-async function checkNow() {
-  const r = await api("/api/alerts/check", {});
-  alert(r.fired.length ? r.fired.map(f => `${f.alert}: ${f.reason}`).join("\n") : "אין דילים חדשים כרגע (ההיסטוריה נבנית עם כל בדיקה)");
-}
-async function loadPrefs() {
-  const p = await api("/api/prefs");
-  $("#prefsBox").innerHTML = `<div>⏱️ שווי שעת טיסה עבורך: <b>${fmt(p.time_value)} ₪</b></div>
-    <div>🔁 "קנס" לכל עצירה: <b>${fmt(p.stop_penalty)} ₪</b></div>
-    <div>🎒 "קנס" לקונקשן עצמאי: <b>${fmt(p.self_transfer_penalty)} ₪</b></div>
-    <div>🚫 חברות שלא אוהב: <b>${(p.disliked_airlines || []).join(", ") || "—"}</b></div>`;
-}
-async function dislike() { const c = $("#dislikeCode").value.trim(); if (c) { await api("/api/prefs/dislike/" + encodeURIComponent(c), {}); loadPrefs(); } }
+  <script>
+    const $ = s => document.querySelector(s);
+    let META = {}, LAST = [], LASTQ = {adults: 1}, selected = new Set(["anywhere"]), dealDays = 60;
+    const fmt = n => Math.round(n).toLocaleString("he-IL");
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    const ap = c => META.airports?.[c] || c;
+    const toast = $("#toast"); let toastTimer;
 
-(async () => {
-  META = await api("/api/meta");
-  const d = new Date(); d.setDate(d.getDate() + 7); $("#dFrom").value = d.toISOString().slice(0, 10);
-  d.setDate(d.getDate() + 30); $("#dTo").value = d.toISOString().slice(0, 10);
-  renderChips();
-  $("#status").textContent = `מקור נתונים: ${META.provider === "demo" ? "דמו (הוסף TRAVELPAYOUTS_TOKEN לנתונים אמיתיים)" : META.provider} · AI: ${META.ai ? "פעיל" : "כבוי"} · טלגרם: ${META.telegram ? "מחובר" : "לא מחובר"}`;
-})();
-</script>
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add("is-visible");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 3200);
+    }
+
+    async function api(path, body, method) {
+      const r = await fetch(path, {method: method || (body ? "POST" : "GET"), headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+      if (!r.ok) throw new Error(await r.text());
+      return r.json();
+    }
+
+    /* Tabs */
+    const tabs = document.querySelectorAll(".tab-btn");
+    const panels = {deals: $("#panel-deals"), advanced: $("#panel-advanced"), alerts: $("#panel-alerts"), prefs: $("#panel-prefs")};
+    function activateTab(name) {
+      tabs.forEach(b => { const on = b.dataset.tab === name; b.classList.toggle("is-active", on); b.setAttribute("aria-selected", String(on)); });
+      Object.entries(panels).forEach(([k, el]) => el.classList.toggle("is-open", k === name));
+      if (name === "alerts") loadAlerts();
+      if (name === "prefs") loadPrefs();
+    }
+    tabs.forEach(b => b.addEventListener("click", () => { activateTab(b.dataset.tab); if (b.dataset.tab === "deals") deals(); }));
+    $("#topTelegramBtn").addEventListener("click", () => { activateTab("alerts"); panels.alerts.scrollIntoView({behavior: "smooth", block: "center"}); });
+
+    /* Pills */
+    function single(selector, onPick) {
+      document.querySelectorAll(selector).forEach(btn => btn.addEventListener("click", () => {
+        document.querySelectorAll(selector).forEach(b => b.classList.toggle("is-selected", b === btn));
+        onPick && onPick(btn);
+      }));
+    }
+    single("[data-days]", btn => { dealDays = +btn.dataset.days; deals(); });
+    single("[data-stops]"); single("[data-sort]");
+    document.querySelectorAll("[data-toggle]").forEach(b => b.addEventListener("click", () => b.classList.toggle("is-selected")));
+    $("#dealWeekend").addEventListener("click", () => { $("#dealWeekend").classList.toggle("is-selected"); deals(); });
+    $("#dealMax").addEventListener("change", deals);
+    const isOn = key => document.querySelector(`[data-toggle="${key}"]`).classList.contains("is-selected");
+
+    function renderChips() {
+      const mk = (code, label) => `<button type="button" class="filter-pill ${selected.has(code) ? "is-selected" : ""}" data-c="${code}">${esc(label)}</button>`;
+      $("#regionChips").innerHTML = Object.entries(META.regions).map(([k, v]) => mk(k, v)).join("");
+      $("#airportChips").innerHTML = Object.entries(META.airports).filter(([k]) => k !== "TLV").map(([k, v]) => mk(k, v)).join("");
+      document.querySelectorAll("[data-c]").forEach(c => c.onclick = () => {
+        const k = c.dataset.c;
+        if (k === "anywhere") selected = new Set(["anywhere"]);
+        else { selected.delete("anywhere"); selected.has(k) ? selected.delete(k) : selected.add(k); if (!selected.size) selected.add("anywhere"); }
+        renderChips();
+      });
+    }
+
+    /* Cards */
+    const hm = s => { const m = String(s).match(/T(\d{2}:\d{2})/); return m ? m[1] : new Date(s).toLocaleTimeString("he-IL", {hour: "2-digit", minute: "2-digit"}); };
+    const dur = m => `<bdi>${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}</bdi> שע׳`;
+    const day = s => new Date(String(s).slice(0, 10) + "T12:00:00");
+    const monthName = d => d.toLocaleDateString("he-IL", {month: "long"});
+
+    function datesText(tr) {
+      const a = day(tr.outbound.segments[0].depart);
+      const nights = tr.nights ? ` · ${tr.nights} לילות` : " · כיוון אחד";
+      if (!tr.inbound) return `${a.getDate()} ב${monthName(a)}${nights}`;
+      const b = day(tr.inbound.segments[0].depart);
+      const range = a.getMonth() === b.getMonth()
+        ? `${a.getDate()}–${b.getDate()} ב${monthName(a)}`
+        : `${a.getDate()} ב${monthName(a)}–${b.getDate()} ב${monthName(b)}`;
+      return range + nights;
+    }
+
+    function stopTag(tr) {
+      const its = [tr.outbound, tr.inbound].filter(Boolean);
+      if (its.some(i => i.self_transfer)) return `<span class="stop-tag is-stops">קונקשן עצמאי</span>`;
+      const stops = Math.max(...its.map(i => i.stops));
+      if (stops === 0) return `<span class="stop-tag is-direct">ישיר</span>`;
+      return `<span class="stop-tag is-stops">${stops === 1 ? "עצירה אחת" : stops + " עצירות"}</span>`;
+    }
+
+    function legRow(it, title) {
+      if (!it) return "";
+      const s = it.segments, first = s[0], last = s[s.length - 1];
+      return `<div class="leg-row">
+        <span class="leg-dir">${title}</span>
+        <span class="leg-times">${esc(first.origin)} ${hm(first.depart)} → ${esc(last.destination)} ${hm(last.arrive)}</span>
+        <span class="leg-duration">${dur(it.duration_min)}</span>
+      </div>`;
+    }
+
+    function tripHtml(tr, i) {
+      const its = [tr.outbound, tr.inbound].filter(Boolean);
+      const warns = [...new Set(its.flatMap(x => x.warnings || []))];
+      const airlines = [...new Set(its.flatMap(x => x.segments.map(s => s.airline)))].join(", ");
+      const link = tr.outbound.booking_links?.[0];
+      return `<article class="flight-card" id="trip-${i}">
+        <div class="card-top">
+          <div>
+            <h2 class="destination-name">${esc(tr.destination_name || ap(tr.destination))}</h2>
+            <div class="flight-dates">${datesText(tr)}</div>
+          </div>
+          <div class="price-block"><div class="price-amount">${fmt(tr.total_price)} ₪</div></div>
+        </div>
+        <div class="tag-row">
+          ${stopTag(tr)}
+          <span class="airline-label">${esc(airlines)} · ${tr.inbound ? "הלוך ושוב" : "כיוון אחד"}</span>
+        </div>
+        <div class="legs-list">${legRow(tr.outbound, "הלוך")}${legRow(tr.inbound, "חזור")}</div>
+        ${warns.length ? `<div class="card-warn">⚠️ ${warns.map(esc).join("<br>⚠️ ")}</div>` : ""}
+        <div class="pkg-list" id="pkgs-${i}"></div>
+        <div class="card-actions">
+          <button type="button" class="btn-package" onclick="packages(${i})">בנה חבילה</button>
+          ${link ? `<a class="btn-book" href="${esc(link)}" target="_blank" rel="noopener">להזמנה</a>` : ""}
+        </div>
+        <button type="button" class="btn-choose" onclick="choose(${i})">👍 בחרתי בזה</button>
+      </article>`;
+    }
+
+    function setCount(n) { $("#resultsCount").textContent = n === 1 ? "תוצאה אחת נמצאה" : `${n} תוצאות נמצאו`; }
+
+    function render(trips, rec, note, withWatch) {
+      LAST = trips;
+      $("#recBox").innerHTML = (rec || note) ? `<div class="rec-block">
+          ${note ? `<div class="rec-query">${esc(note)}</div>` : ""}
+          ${rec ? `<div class="rec-text">${esc(rec)}</div>` : ""}
+          ${withWatch ? `<div class="panel-actions"><button type="button" class="btn-book" style="flex:0;white-space:nowrap" onclick="watchText()">🔔 התריעו לי כשהמחיר יורד</button></div>` : ""}
+        </div>` : "";
+      $("#results").innerHTML = trips.length ? trips.map(tripHtml).join("")
+        : `<div class="empty-state">לא נמצאו תוצאות. נסו להרחיב את החיפוש: יותר תאריכים, יותר יעדים או תקציב גבוה יותר.</div>`;
+      setCount(trips.length);
+    }
+
+    function loading(msg) {
+      $("#recBox").innerHTML = "";
+      $("#results").innerHTML = `<div class="empty-state">${msg || "מחפשים בשבילך את הדילים הכי טובים…"}</div>`;
+      $("#resultsCount").textContent = "";
+    }
+    function fail(e) { $("#results").innerHTML = `<div class="empty-state">משהו השתבש: ${esc(e.message)}</div>`; }
+
+    function describe(q) {
+      const d = q.destination.map(x => META.regions[x] || ap(x)).join(", ");
+      return `הבנתי: ${d} · יציאה בין ${q.date_from} ל־${q.date_to}` + (q.nights_min ? ` · ${q.nights_min}–${q.nights_max} לילות` : " · כיוון אחד")
+        + (q.max_price ? ` · עד ${fmt(q.max_price)} ₪` : "") + (q.adults > 1 ? ` · ${q.adults} נוסעים` : "") + (q.weekends_only ? ' · סופ"ש' : "");
+    }
+
+    /* Actions */
+    async function ask() {
+      const text = $("#askText").value.trim(); if (!text) return;
+      tabs.forEach(b => { b.classList.remove("is-active"); b.setAttribute("aria-selected", "false"); });
+      Object.values(panels).forEach(el => el.classList.remove("is-open"));
+      loading(); $("#recBox").scrollIntoView({behavior: "smooth", block: "start"});
+      try { const r = await api("/api/ask", {text}); LASTQ = r.query; render(r.trips, r.recommendation, describe(r.query), true); }
+      catch (e) { fail(e); }
+    }
+    $("#searchForm").addEventListener("submit", e => { e.preventDefault(); ask(); });
+
+    function advQuery() {
+      const ow = isOn("oneWay");
+      return { destination: [...selected], date_from: $("#dFrom").value, date_to: $("#dTo").value,
+        nights_min: ow ? null : +$("#nMin").value, nights_max: ow ? null : +$("#nMax").value,
+        max_price: +$("#maxPrice").value || null, adults: +$("#adults").value || 1,
+        max_stops: +document.querySelector("[data-stops].is-selected").dataset.stops,
+        allow_self_transfer: isOn("selfT"), weekends_only: isOn("weekends"),
+        sort: document.querySelector("[data-sort].is-selected").dataset.sort };
+    }
+    $("#advSearchBtn").addEventListener("click", async () => {
+      loading(); const q = advQuery(); LASTQ = q;
+      try { const r = await api("/api/search", q); render(r.trips, r.recommendation, describe(q)); }
+      catch (e) { fail(e); }
+    });
+    $("#advWatchBtn").addEventListener("click", async () => {
+      const q = advQuery(); const name = prompt("שם להתראה:", "דיל " + q.destination.map(x => META.regions[x] || ap(x)).join(", ")); if (!name) return;
+      try { await api("/api/alerts", {name, query: q, target_price: q.max_price, chat_id: $("#chatId").value || null}); showToast("✅ ההתראה נשמרה"); }
+      catch (e) { showToast("לא הצלחנו לשמור את ההתראה"); }
+    });
+
+    async function deals() {
+      loading("מחפשים את היעדים הכי זולים…");
+      const p = new URLSearchParams({days: dealDays, weekends: $("#dealWeekend").classList.contains("is-selected")});
+      if ($("#dealMax").value) p.set("max_price", $("#dealMax").value);
+      try { const r = await api("/api/deals?" + p); LASTQ = {adults: 1}; render(r.trips, "", ""); }
+      catch (e) { fail(e); }
+    }
+
+    async function packages(i) {
+      const box = $("#pkgs-" + i); box.innerHTML = `<div class="pkg">בונים חבילות…</div>`;
+      const tripAdults = LASTQ?.adults || 1;
+      try {
+        const r = await api("/api/packages", {trip: LAST[i], adults: Math.max(2, tripAdults), trip_adults: tripAdults});
+        box.innerHTML = r.packages.map(p => `<div class="pkg">
+          <div class="pkg-head"><span class="pkg-label">${esc(p.label)}</span><span class="pkg-total">${fmt(p.total)} ₪</span></div>
+          <div>${esc(p.hotel.name)} · ${"★".repeat(p.hotel.stars)} · ציון ${p.hotel.rating}</div>
+          <div>${fmt(p.hotel.price_per_night)} ₪ ללילה · ${p.nights} לילות · ${fmt(p.per_person)} ₪ לאדם</div>
+          ${Object.keys(p.extras).length ? `<div>${Object.entries(p.extras).map(([k, v]) => `${esc(k)}: ${fmt(v)} ₪`).join(" · ")}</div>` : ""}
+          <a href="${esc(p.hotel.link)}" target="_blank" rel="noopener">לחיפוש המלון</a>
+        </div>`).join("");
+      } catch (e) { box.innerHTML = `<div class="pkg">לא הצלחנו לבנות חבילה כרגע</div>`; }
+    }
+
+    const brief = tr => ({price: tr.total_price, duration_min: tr.outbound.duration_min + (tr.inbound?.duration_min || 0),
+      stops: tr.outbound.stops + (tr.inbound?.stops || 0), self_transfer: !!(tr.outbound.self_transfer || tr.inbound?.self_transfer)});
+    async function choose(i) {
+      try {
+        const p = await api("/api/feedback", {chosen: brief(LAST[i]), alternatives: LAST.filter((_, j) => j !== i).slice(0, 10).map(brief)});
+        showToast(`✓ למדנו: שעת טיסה שווה לך בערך ${fmt(p.time_value)} ₪`);
+      } catch (e) { showToast("לא הצלחנו לשמור את הבחירה"); }
+    }
+
+    async function watchText() {
+      const text = $("#askText").value.trim(); if (!text) return;
+      try { const a = await api("/api/alerts/from-text", {text, chat_id: $("#chatId").value || null}); showToast(`✅ התראה מס' ${a.id} נשמרה`); }
+      catch (e) { showToast("לא הצלחנו לשמור את ההתראה"); }
+    }
+    $("#alertForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const text = $("#alertText").value.trim(); if (!text) return;
+      try {
+        const a = await api("/api/alerts/from-text", {text, chat_id: $("#chatId").value || null});
+        showToast(`✅ התראה מס' ${a.id} הופעלה`); $("#alertText").value = ""; loadAlerts();
+      } catch (err) { showToast("לא הצלחנו להפעיל את ההתראה"); }
+    });
+    async function loadAlerts() {
+      const list = await api("/api/alerts");
+      $("#alertList").innerHTML = list.length ? list.map(a => `<div class="alert-item"><div>
+          <div class="alert-name">${esc(a.name)}</div>
+          <div class="alert-desc">${esc(describe(a.query))}${a.target_price ? "" : ` · ירידה של ${a.drop_pct}% מהמחיר הרגיל`}</div></div>
+        <button type="button" class="btn-ghost-navy" onclick="delAlert(${a.id})">מחק</button></div>`).join("")
+        : `<div class="alert-desc">עדיין אין התראות. כתבו יעד ותקציב ולחצו "הפעל התראה".</div>`;
+    }
+    async function delAlert(id) { await api("/api/alerts/" + id, null, "DELETE"); loadAlerts(); }
+    $("#checkNowBtn").addEventListener("click", async () => {
+      try {
+        const r = await api("/api/alerts/check", {});
+        showToast(r.fired.length ? r.fired.map(f => `${f.alert}: ${f.reason}`).join(" · ") : "אין דילים חדשים כרגע. היסטוריית המחירים נבנית עם כל בדיקה.");
+      } catch (e) { showToast("הבדיקה נכשלה, נסו שוב"); }
+    });
+
+    async function loadPrefs() {
+      const p = await api("/api/prefs");
+      const pill = t => `<span class="filter-pill" style="cursor:default">${t}</span>`;
+      $("#prefsBox").innerHTML = pill(`שעת טיסה שווה לך: <b>${fmt(p.time_value)} ₪</b>`)
+        + pill(`"קנס" לכל עצירה: <b>${fmt(p.stop_penalty)} ₪</b>`)
+        + pill(`"קנס" לקונקשן עצמאי: <b>${fmt(p.self_transfer_penalty)} ₪</b>`)
+        + pill(`חברות שלא תרצו: <b>${esc((p.disliked_airlines || []).join(", ") || "אין")}</b>`);
+    }
+    $("#dislikeBtn").addEventListener("click", async () => {
+      const c = $("#dislikeCode").value.trim(); if (!c) return;
+      await api("/api/prefs/dislike/" + encodeURIComponent(c), {}); $("#dislikeCode").value = ""; loadPrefs();
+    });
+
+    (async () => {
+      META = await api("/api/meta");
+      const d = new Date(); d.setDate(d.getDate() + 7); $("#dFrom").value = d.toISOString().slice(0, 10);
+      d.setDate(d.getDate() + 30); $("#dTo").value = d.toISOString().slice(0, 10);
+      renderChips();
+      $("#status").textContent = `מקור המחירים: ${META.provider === "demo" ? "נתוני הדגמה" : META.provider} · עוזר AI: ${META.ai ? "פעיל" : "כבוי"} · טלגרם: ${META.telegram ? "מחובר" : "לא מחובר"}`;
+      deals();
+    })();
+  </script>
 </body>
 </html>

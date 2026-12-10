@@ -146,7 +146,7 @@ def template_recommendation(trips: list[Trip]) -> str:
     if cheapest is not best:
         parts.append(f"💸 הכי זול: {cheapest.destination_name} ב-{cheapest.total_price:,.0f} ₪")
     if fastest is not cheapest:
-        parts.append(f"⚡ הכי נוח: {fastest.destination_name} — {fastest.outbound.duration_min // 60} שעות טיסה")
+        parts.append(f"⚡ הכי נוח: {fastest.destination_name}, {fastest.outbound.duration_min // 60}:{fastest.outbound.duration_min % 60:02d} שעות טיסה")
     if any(t.outbound.self_transfer for t in trips[:5]):
         parts.append("💡 חלק מהמחירים הזולים מבוססים על קונקשן עצמאי — כדאי להשאיר מרווח זמן ולטוס עם תיק יד.")
     return "\n".join(parts)
