@@ -1,0 +1,171 @@
+"""Free-text Hebrew search ("סופ"ש זול ביוון בנובמבר עד 800 ש"ח") and written recommendations.
+Uses Claude when ANTHROPIC_API_KEY is set, otherwise a rule-based Hebrew parser."""
+import json
+import logging
+import re
+from datetime import date, timedelta
+
+from pydantic import BaseModel
+
+from .airports import AIRPORTS, REGIONS, name_he
+from .config import settings
+from .models import SearchQuery, Trip
+
+log = logging.getLogger(__name__)
+
+HE_MONTHS = {"ינואר": 1, "פברואר": 2, "מרץ": 3, "מרס": 3, "אפריל": 4, "מאי": 5, "יוני": 6, "יולי": 7,
+             "אוגוסט": 8, "ספטמבר": 9, "אוקטובר": 10, "נובמבר": 11, "דצמבר": 12}
+HE_PLACES = {"יוון": "greece", "קפריסין": "cyprus", "אירופה": "europe", "מזרח אירופה": "east_europe",
+             "אסיה": "asia", "המזרח הרחוק": "far_east", "תאילנד": "thailand", "איים": "islands", "ים": "beach",
+             "חוף": "beach", "סקי": "ski", "בארץ": "israel", "אילת": "ETM", "לכל מקום": "anywhere", "לאן שהוא": "anywhere"}
+for code, a in AIRPORTS.items():
+    HE_PLACES.setdefault(a["he"], code)
+
+
+class ParsedQuery(BaseModel):
+    destination: list[str]
+    date_from: str
+    date_to: str
+    one_way: bool
+    nights_min: int
+    nights_max: int
+    max_price: float  # 0 = no limit
+    weekends_only: bool
+    max_stops: int
+    adults: int
+    sort: str
+
+
+def _month_window(m: int, today: date) -> tuple[date, date]:
+    y = today.year if m >= today.month else today.year + 1
+    start = date(y, m, 1)
+    end = (date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1))
+    return max(start, today), end
+
+
+def heuristic_parse(text: str, today: date | None = None) -> SearchQuery:
+    today = today or date.today()
+    t = text.replace("״", '"').replace("׳", "'")
+    dests = [v for k, v in sorted(HE_PLACES.items(), key=lambda kv: -len(kv[0])) if k in t]
+    # remove region parts swallowed by longer matches (e.g. "מזרח אירופה" vs "אירופה")
+    if "east_europe" in dests and "europe" in dests:
+        dests.remove("europe")
+    date_from, date_to = today + timedelta(days=3), today + timedelta(days=60)
+    for name, m in HE_MONTHS.items():
+        if name in t:
+            date_from, date_to = _month_window(m, today)
+            break
+    if "החודש" in t:
+        date_from, date_to = today + timedelta(days=1), today + timedelta(days=30)
+    if "דקה" in t and "אחרונה" in t:
+        date_from, date_to = today + timedelta(days=1), today + timedelta(days=10)
+    weekends = bool(re.search(r'סופ"?ש|סוף שבוע|סופש', t))
+    nights_min, nights_max = (2, 3) if weekends else (3, 7)
+    m = re.search(r"(\d+)\s*(?:-|עד)\s*(\d+)\s*לילות", t)
+    if m:
+        nights_min, nights_max = int(m.group(1)), int(m.group(2))
+    else:
+        m = re.search(r"(\d+)\s*לילות", t)
+        if m:
+            nights_min = nights_max = int(m.group(1))
+        elif "שבוע" in t and not weekends:
+            nights_min, nights_max = 6, 8
+    price = None
+    m = re.search(r"(?:עד|מתחת ל-?|תקציב(?: של)?)\s*([\d,]+)", t)
+    if m:
+        price = float(m.group(1).replace(",", ""))
+    adults = 1
+    m = re.search(r"(\d+)\s*(?:אנשים|נוסעים|מבוגרים)", t)
+    if m:
+        adults = int(m.group(1))
+    elif "זוג" in t or "שניים" in t:
+        adults = 2
+    one_way = "כיוון אחד" in t or "רק הלוך" in t
+    return SearchQuery(
+        destination=dests or ["anywhere"], date_from=date_from, date_to=date_to,
+        nights_min=None if one_way else nights_min, nights_max=None if one_way else nights_max,
+        max_price=price, weekends_only=weekends, adults=adults,
+        max_stops=0 if "ישיר" in t else 2, allow_self_transfer="ישיר" not in t,
+        sort="cheapest" if "הכי זול" in t else "best")
+
+
+def _client():
+    import anthropic
+    return anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+
+
+async def parse_text(text: str) -> SearchQuery:
+    if not settings.anthropic_api_key:
+        return heuristic_parse(text)
+    today = date.today()
+    system = (
+        "You convert a traveller's free-text request (usually Hebrew) from Israel into flight-search parameters. "
+        f"Today is {today.isoformat()}. Origin is always Tel Aviv. "
+        f"destination: list of IATA codes from {sorted(AIRPORTS)} and/or region keys {sorted(REGIONS)} or 'anywhere'. "
+        "Pick a date window (date_from/date_to, ISO dates, outbound departure window) that matches the request; "
+        "if none is given use the next 60 days. Weekend trips: weekends_only=true, nights 2-3. "
+        "max_price is the total budget in ILS for all travellers, 0 if not mentioned. "
+        "max_stops: 0 if they want direct flights, else 2. sort: cheapest | best | fastest.")
+    schema = ParsedQuery.model_json_schema()
+    schema["additionalProperties"] = False
+    try:
+        resp = await _client().beta.messages.create(
+            model=settings.claude_model, max_tokens=2000, system=system,
+            messages=[{"role": "user", "content": text}],
+            output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}},
+            betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+        if resp.stop_reason != "end_turn":
+            raise ValueError(f"stop_reason={resp.stop_reason}")
+        raw = next(b.text for b in resp.content if b.type == "text")
+        p = ParsedQuery.model_validate_json(raw)
+    except Exception as e:  # fall back to the rule-based parser on any failure
+        log.warning("Claude parse failed, using heuristic parser: %s", e)
+        return heuristic_parse(text)
+    return SearchQuery(
+        destination=p.destination or ["anywhere"], date_from=date.fromisoformat(p.date_from),
+        date_to=date.fromisoformat(p.date_to), nights_min=None if p.one_way else p.nights_min,
+        nights_max=None if p.one_way else p.nights_max, max_price=p.max_price or None,
+        weekends_only=p.weekends_only, max_stops=p.max_stops, allow_self_transfer=p.max_stops > 0,
+        adults=max(1, p.adults), sort=p.sort if p.sort in ("cheapest", "best", "fastest") else "best")
+
+
+def _summary(trips: list[Trip]) -> list[dict]:
+    return [{"dest": t.destination_name, "price": t.total_price, "nights": t.nights,
+             "out": t.outbound.segments[0].depart.isoformat(), "stops": t.outbound.stops,
+             "self_transfer": t.outbound.self_transfer, "hours": round(t.outbound.duration_min / 60, 1)} for t in trips[:8]]
+
+
+def template_recommendation(trips: list[Trip]) -> str:
+    if not trips:
+        return "לא נמצאו תוצאות. נסה להרחיב את טווח התאריכים, היעד או התקציב."
+    cheapest = min(trips, key=lambda t: t.total_price)
+    fastest = min(trips, key=lambda t: t.outbound.duration_min)
+    best = trips[0]
+    parts = [f"🏆 הכי משתלם בסך הכל: {best.destination_name} ב-{best.total_price:,.0f} ₪"
+             + (" (וגם הכי זול)" if cheapest is best else "")]
+    if cheapest is not best:
+        parts.append(f"💸 הכי זול: {cheapest.destination_name} ב-{cheapest.total_price:,.0f} ₪")
+    if fastest is not cheapest:
+        parts.append(f"⚡ הכי נוח: {fastest.destination_name} — {fastest.outbound.duration_min // 60} שעות טיסה")
+    if any(t.outbound.self_transfer for t in trips[:5]):
+        parts.append("💡 חלק מהמחירים הזולים מבוססים על קונקשן עצמאי — כדאי להשאיר מרווח זמן ולטוס עם תיק יד.")
+    return "\n".join(parts)
+
+
+async def recommend(trips: list[Trip], request: str = "") -> str:
+    if not settings.anthropic_api_key or not trips:
+        return template_recommendation(trips)
+    try:
+        resp = await _client().beta.messages.create(
+            model=settings.claude_model, max_tokens=4000,
+            system="אתה סוכן נסיעות ישראלי חסכן וכן. כתוב בעברית, קצר (עד 6 שורות), עם המלצה ברורה: "
+                   "הכי משתלם, הכי זול, הכי נוח, ואזהרה אם יש קונקשן עצמאי. אל תמציא נתונים שלא מופיעים.",
+            messages=[{"role": "user", "content": f"בקשה: {request}\nתוצאות: {json.dumps(_summary(trips), ensure_ascii=False)}"}],
+            output_config={"effort": "low"},
+            betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+        if resp.stop_reason == "refusal":
+            return template_recommendation(trips)
+        return "".join(b.text for b in resp.content if b.type == "text").strip()
+    except Exception as e:
+        log.warning("Claude recommendation failed: %s", e)
+        return template_recommendation(trips)

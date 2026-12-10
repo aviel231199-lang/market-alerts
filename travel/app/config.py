@@ -1,0 +1,22 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    kiwi_api_key: str | None = None
+    telegram_bot_token: str | None = None
+    telegram_default_chat_id: str | None = None
+    anthropic_api_key: str | None = None
+    claude_model: str = "claude-opus-5-5"
+
+    alert_interval_min: int = 180
+    db_path: str = "travel.db"
+    currency: str = "ILS"
+
+    # Self-transfer safety margins (minutes)
+    min_self_transfer_min: int = 180
+    max_self_transfer_min: int = 24 * 60
+
+
+settings = Settings()

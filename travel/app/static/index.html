@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>סוכן החופשות</title>
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --ink:#1b2333; --muted:#6b7488; --line:#e3e7ef; --brand:#0b6bcb; --brand2:#e8f1fc; --ok:#11845b; --warn:#b26a00; --warnbg:#fff6e6; --hot:#d93a2b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:linear-gradient(120deg,#0b6bcb,#0a4f96); color:#fff; padding:22px 20px 56px; }
+  header h1 { margin:0; font-size:26px; } header p { margin:6px 0 0; opacity:.85; }
+  main { max-width:1050px; margin:-40px auto 40px; padding:0 14px; }
+  .panel { background:var(--card); border-radius:14px; box-shadow:0 2px 10px rgba(20,30,60,.07); padding:16px; margin-bottom:16px; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .tabs button { border:0; background:var(--brand2); color:var(--brand); padding:8px 14px; border-radius:20px; cursor:pointer; font-size:15px; }
+  .tabs button.on { background:var(--brand); color:#fff; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:end; }
+  .row > label { display:flex; flex-direction:column; font-size:13px; color:var(--muted); gap:4px; }
+  input, select { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
+  input[type=checkbox] { width:auto; }
+  .big { width:100%; font-size:17px; padding:12px 14px; }
+  .btn { background:var(--brand); color:#fff; border:0; border-radius:8px; padding:10px 18px; font-size:15px; cursor:pointer; }
+  .btn.ghost { background:var(--brand2); color:var(--brand); }
+  .btn.small { padding:6px 10px; font-size:13px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .chip { border:1px solid var(--line); background:#fff; border-radius:16px; padding:5px 11px; cursor:pointer; font-size:13px; }
+  .chip.on { background:var(--brand); border-color:var(--brand); color:#fff; }
+  .examples span { color:var(--brand); cursor:pointer; margin-left:12px; font-size:13px; white-space:nowrap; }
+  .rec { white-space:pre-line; background:#eef7f2; border-right:4px solid var(--ok); padding:12px 14px; border-radius:8px; line-height:1.6; }
+  .trip { display:grid; grid-template-columns:1fr auto; gap:6px 14px; border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-top:10px; background:#fff; }
+  .trip h3 { margin:0; font-size:18px; }
+  .price { font-size:24px; font-weight:700; color:var(--brand); text-align:left; font-variant-numeric:tabular-nums; }
+  .price small { display:block; font-size:12px; color:var(--muted); font-weight:400; }
+  .leg { font-size:14px; color:var(--ink); margin-top:4px; }
+  .leg b { color:var(--muted); font-weight:500; margin-left:6px; }
+  .badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:10px; margin-left:6px; background:var(--brand2); color:var(--brand); }
+  .badge.direct { background:#e7f6ef; color:var(--ok); }
+  .badge.self { background:var(--warnbg); color:var(--warn); }
+  .warn { grid-column:1/-1; font-size:13px; color:var(--warn); background:var(--warnbg); padding:6px 10px; border-radius:8px; }
+  .actions { grid-column:1/-1; display:flex; gap:8px; flex-wrap:wrap; }
+  .pkgs { grid-column:1/-1; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; }
+  .pkg { border:1px solid var(--line); border-radius:10px; padding:10px; font-size:14px; }
+  .pkg h4 { margin:0 0 4px; } .pkg .tot { font-size:20px; font-weight:700; color:var(--brand); }
+  .muted { color:var(--muted); font-size:13px; }
+  .alert-item { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding:8px 0; }
+  .status { font-size:12px; color:var(--muted); margin-top:6px; }
+  .hidden { display:none; }
+  .spinner { color:var(--muted); padding:20px; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>✈️ סוכן החופשות</h1>
+  <p>טיסות וחבילות בזול: חיפוש גמיש, קונקשנים חכמים והתראות על דילים</p>
+  <div class="status" id="status" style="color:#cfe3fb"></div>
+</header>
+<main>
+  <div class="panel">
+    <div class="tabs" id="tabs">
+      <button data-tab="ask" class="on">💬 חיפוש חופשי</button>
+      <button data-tab="adv">🔎 חיפוש מתקדם</button>
+      <button data-tab="deals">🔥 דילים חמים</button>
+      <button data-tab="alerts">🔔 התראות</button>
+      <button data-tab="prefs">⚙️ העדפות</button>
+    </div>
+
+    <section id="tab-ask">
+      <div class="row">
+        <input id="askText" class="big" placeholder='למשל: סופ"ש ביוון בפברואר עד 900 ש"ח לזוג'>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" onclick="ask()">חפש</button>
+        <button class="btn ghost" onclick="watchText()">🔔 עקוב והתרע לי</button>
+      </div>
+      <p class="examples muted">דוגמאות:
+        <span>שבוע בתאילנד במרץ לזוג</span>
+        <span>סופ"ש זול באירופה החודש</span>
+        <span>לכל מקום עד 600 ש"ח בינואר</span>
+        <span>אילת 3 לילות בפברואר</span>
+        <span>רומא טיסה ישירה במאי</span>
+      </p>
+    </section>
+
+    <section id="tab-adv" class="hidden">
+      <div class="muted">יעדים (אפשר לבחור כמה):</div>
+      <div class="chips" id="regionChips"></div>
+      <div class="chips" id="airportChips"></div>
+      <div class="row">
+        <label>יציאה מ<input type="date" id="dFrom"></label>
+        <label>עד<input type="date" id="dTo"></label>
+        <label>לילות<span><input type="number" id="nMin" value="3" min="1" style="width:60px"> – <input type="number" id="nMax" value="7" min="1" style="width:60px"></span></label>
+        <label>תקציב מקסימלי (₪)<input type="number" id="maxPrice" placeholder="ללא" style="width:110px"></label>
+        <label>נוסעים<input type="number" id="adults" value="1" min="1" style="width:60px"></label>
+        <label>עצירות<select id="maxStops"><option value="0">ישיר בלבד</option><option value="1">עד 1</option><option value="2" selected>עד 2</option></select></label>
+        <label>מיון<select id="sort"><option value="best">הכי משתלם</option><option value="cheapest">הכי זול</option><option value="fastest">הכי מהיר</option></select></label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label style="flex-direction:row;align-items:center"><input type="checkbox" id="selfT" checked> קונקשנים עצמאיים (כרטיסים נפרדים)</label>
+        <label style="flex-direction:row;align-items:center"><input type="checkbox" id="oneWay"> כיוון אחד</label>
+        <label style="flex-direction:row;align-items:center"><input type="checkbox" id="weekends"> סופי שבוע בלבד</label>
+        <button class="btn" onclick="advSearch()">חפש</button>
+        <button class="btn ghost" onclick="advWatch()">🔔 שמור כהתראה</button>
+      </div>
+    </section>
+
+    <section id="tab-deals" class="hidden">
+      <div class="row">
+        <label>טווח ימים<select id="dealDays"><option>30</option><option selected>60</option><option>90</option></select></label>
+        <label>עד מחיר (₪)<input type="number" id="dealMax" placeholder="ללא" style="width:110px"></label>
+        <label style="flex-direction:row;align-items:center"><input type="checkbox" id="dealWeekend"> סופ"ש בלבד</label>
+        <button class="btn" onclick="deals()">הצג דילים</button>
+      </div>
+    </section>
+
+    <section id="tab-alerts" class="hidden">
+      <p class="muted">ההתראות נבדקות אוטומטית ונשלחות לטלגרם. התראה נשלחת כשהמחיר מגיע ליעד שלך, או כשהוא יורד בלפחות 15% מתחת למחיר הרגיל לפי היסטוריית המחירים.</p>
+      <div class="row"><label>Telegram chat id (שלח /start לבוט כדי לקבל)<input id="chatId" placeholder="אופציונלי"></label>
+        <button class="btn ghost" onclick="checkNow()">בדוק עכשיו</button></div>
+      <div id="alertList" style="margin-top:10px"></div>
+    </section>
+
+    <section id="tab-prefs" class="hidden">
+      <p class="muted">המערכת לומדת ממה שאתה בוחר (כפתור "בחרתי בזה"), ומשנה את הדירוג בהתאם.</p>
+      <div id="prefsBox"></div>
+      <div class="row" style="margin-top:10px"><label>חברה שלא אוהב (קוד, למשל FR)<input id="dislikeCode" style="width:90px"></label>
+        <button class="btn ghost" onclick="dislike()">הוסף</button></div>
+    </section>
+  </div>
+
+  <div id="results"></div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+let META = {}, LAST = [], selected = new Set(["anywhere"]);
+const fmt = n => Math.round(n).toLocaleString("he-IL");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const t = s => new Date(s).toLocaleString("he-IL", {weekday:"short", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
+const ap = c => META.airports?.[c] || c;
+
+async function api(path, body, method) {
+  const r = await fetch(path, {method: method || (body ? "POST" : "GET"), headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("main section").forEach(s => s.classList.toggle("hidden", s.id !== "tab-" + b.dataset.tab));
+  if (b.dataset.tab === "alerts") loadAlerts();
+  if (b.dataset.tab === "prefs") loadPrefs();
+});
+document.querySelectorAll(".examples span").forEach(s => s.onclick = () => { $("#askText").value = s.textContent; ask(); });
+$("#askText").addEventListener("keydown", e => { if (e.key === "Enter") ask(); });
+
+function renderChips() {
+  const mk = (code, label) => `<span class="chip ${selected.has(code) ? "on" : ""}" data-c="${code}">${esc(label)}</span>`;
+  $("#regionChips").innerHTML = Object.entries(META.regions).map(([k, v]) => mk(k, v)).join("");
+  $("#airportChips").innerHTML = Object.entries(META.airports).filter(([k]) => k !== "TLV").map(([k, v]) => mk(k, v)).join("");
+  document.querySelectorAll(".chip").forEach(c => c.onclick = () => {
+    const k = c.dataset.c;
+    if (k === "anywhere") selected = new Set(["anywhere"]);
+    else { selected.delete("anywhere"); selected.has(k) ? selected.delete(k) : selected.add(k); if (!selected.size) selected.add("anywhere"); }
+    renderChips();
+  });
+}
+
+function legHtml(it, title) {
+  if (!it) return "";
+  const segs = it.segments;
+  const route = [segs[0].origin, ...segs.map(s => s.destination)].map(ap).join(" ← ");
+  const badge = it.self_transfer ? `<span class="badge self">קונקשן עצמאי · ${it.tickets} כרטיסים</span>`
+    : it.stops === 0 ? `<span class="badge direct">ישיר</span>` : `<span class="badge">${it.stops} עצירות</span>`;
+  const air = [...new Set(segs.map(s => s.airline))].join(", ");
+  return `<div class="leg"><b>${title}</b>${t(segs[0].depart)} · ${esc(route)} · ${Math.floor(it.duration_min / 60)}ש' ${it.duration_min % 60}ד' · ${esc(air)} ${badge}</div>`;
+}
+
+function tripHtml(tr, i) {
+  const warns = [...(tr.outbound.warnings || []), ...((tr.inbound && tr.inbound.warnings) || [])];
+  const link = tr.outbound.booking_links?.[0];
+  return `<div class="trip" id="trip-${i}">
+    <div><h3>${esc(tr.destination_name || ap(tr.destination))}</h3>
+      ${legHtml(tr.outbound, "הלוך")}${legHtml(tr.inbound, "חזור")}
+      <div class="muted">${tr.nights ? tr.nights + " לילות" : "כיוון אחד"}</div></div>
+    <div class="price">${fmt(tr.total_price)} ₪<small>ציון ${fmt(tr.score)}</small></div>
+    ${warns.length ? `<div class="warn">⚠️ ${[...new Set(warns)].map(esc).join("<br>⚠️ ")}</div>` : ""}
+    <div class="actions">
+      <button class="btn small" onclick="packages(${i})">🏨 בנה חבילה</button>
+      <button class="btn small ghost" onclick="choose(${i})">👍 בחרתי בזה</button>
+      ${link ? `<a class="btn small ghost" href="${esc(link)}" target="_blank" rel="noopener">להזמנה ↗</a>` : ""}
+    </div>
+    <div class="pkgs" id="pkgs-${i}"></div>
+  </div>`;
+}
+
+function render(trips, rec, note) {
+  LAST = trips;
+  $("#results").innerHTML = `<div class="panel">
+    ${note ? `<div class="muted" style="margin-bottom:8px">${note}</div>` : ""}
+    ${rec ? `<div class="rec">${esc(rec)}</div>` : ""}
+    ${trips.length ? trips.map(tripHtml).join("") : `<p class="muted">לא נמצאו תוצאות. נסה להרחיב את החיפוש.</p>`}
+  </div>`;
+}
+
+function loading() { $("#results").innerHTML = `<div class="panel spinner">מחפש את הדילים הכי טובים…</div>`; }
+
+function describe(q) {
+  const d = q.destination.map(x => META.regions[x] || ap(x)).join(", ");
+  return `הבנתי: ${d} · יציאה ${q.date_from} עד ${q.date_to}` + (q.nights_min ? ` · ${q.nights_min}-${q.nights_max} לילות` : " · כיוון אחד")
+    + (q.max_price ? ` · עד ${fmt(q.max_price)} ₪` : "") + (q.adults > 1 ? ` · ${q.adults} נוסעים` : "") + (q.weekends_only ? " · סופ\"ש" : "");
+}
+
+async function ask() {
+  const text = $("#askText").value.trim(); if (!text) return;
+  loading();
+  try { const r = await api("/api/ask", {text}); window.LASTQ = r.query; render(r.trips, r.recommendation, describe(r.query)); }
+  catch (e) { $("#results").innerHTML = `<div class="panel">שגיאה: ${esc(e.message)}</div>`; }
+}
+
+function advQuery() {
+  const ow = $("#oneWay").checked;
+  return { destination: [...selected], date_from: $("#dFrom").value, date_to: $("#dTo").value,
+    nights_min: ow ? null : +$("#nMin").value, nights_max: ow ? null : +$("#nMax").value,
+    max_price: +$("#maxPrice").value || null, adults: +$("#adults").value || 1, max_stops: +$("#maxStops").value,
+    allow_self_transfer: $("#selfT").checked, weekends_only: $("#weekends").checked, sort: $("#sort").value };
+}
+
+async function advSearch() {
+  loading(); const q = advQuery(); window.LASTQ = q;
+  try { const r = await api("/api/search", q); render(r.trips, r.recommendation, describe(q)); }
+  catch (e) { $("#results").innerHTML = `<div class="panel">שגיאה: ${esc(e.message)}</div>`; }
+}
+
+async function deals() {
+  loading();
+  const p = new URLSearchParams({days: $("#dealDays").value, weekends: $("#dealWeekend").checked});
+  if ($("#dealMax").value) p.set("max_price", $("#dealMax").value);
+  const r = await api("/api/deals?" + p); window.LASTQ = {adults: 1};
+  render(r.trips, "", "🔥 היעד הכי זול לכל עיר, הלוך-חזור מתל אביב");
+}
+
+async function packages(i) {
+  const box = $("#pkgs-" + i); box.innerHTML = `<span class="muted">בונה חבילות…</span>`;
+  const tripAdults = window.LASTQ?.adults || 1;
+  const r = await api("/api/packages", {trip: LAST[i], adults: Math.max(2, tripAdults), trip_adults: tripAdults});
+  box.innerHTML = r.packages.map(p => `<div class="pkg"><h4>${esc(p.label)}</h4>
+    <div>${esc(p.hotel.name)} · ${"★".repeat(p.hotel.stars)} · ציון ${p.hotel.rating}</div>
+    <div class="muted">${fmt(p.hotel.price_per_night)} ₪ ללילה · ${p.nights} לילות</div>
+    <div class="muted">${Object.entries(p.extras).map(([k, v]) => `${esc(k)}: ${fmt(v)} ₪`).join("<br>")}</div>
+    <div class="tot">${fmt(p.total)} ₪ <span class="muted">(${fmt(p.per_person)} לאדם)</span></div>
+    <a href="${esc(p.hotel.link)}" target="_blank" rel="noopener" class="muted">חפש מלון ↗</a></div>`).join("");
+}
+
+const brief = tr => ({price: tr.total_price, duration_min: tr.outbound.duration_min + (tr.inbound?.duration_min || 0),
+  stops: tr.outbound.stops + (tr.inbound?.stops || 0), self_transfer: !!(tr.outbound.self_transfer || tr.inbound?.self_transfer)});
+async function choose(i) {
+  const p = await api("/api/feedback", {chosen: brief(LAST[i]), alternatives: LAST.filter((_, j) => j !== i).slice(0, 10).map(brief)});
+  $("#trip-" + i).querySelector(".actions").insertAdjacentHTML("beforeend", `<span class="muted">✓ נלמד: שווי שעה עבורך ≈ ${fmt(p.time_value)} ₪</span>`);
+}
+
+async function watchText() {
+  const text = $("#askText").value.trim(); if (!text) return;
+  const a = await api("/api/alerts/from-text", {text, chat_id: $("#chatId").value || null});
+  alert(`✅ התראה #${a.id} נשמרה`);
+}
+async function advWatch() {
+  const q = advQuery(); const name = prompt("שם להתראה:", "דיל " + q.destination.join(", ")); if (!name) return;
+  await api("/api/alerts", {name, query: q, target_price: q.max_price, chat_id: $("#chatId").value || null});
+  alert("✅ ההתראה נשמרה");
+}
+async function loadAlerts() {
+  const list = await api("/api/alerts");
+  $("#alertList").innerHTML = list.length ? list.map(a => `<div class="alert-item"><div><b>#${a.id} ${esc(a.name)}</b>
+    <div class="muted">${describe(a.query)}${a.target_price ? "" : " · ירידה של " + a.drop_pct + "% מהרגיל"}</div></div>
+    <button class="btn small ghost" onclick="delAlert(${a.id})">מחק</button></div>`).join("") : `<p class="muted">אין התראות עדיין.</p>`;
+}
+async function delAlert(id) { await api("/api/alerts/" + id, null, "DELETE"); loadAlerts(); }
+async function checkNow() {
+  const r = await api("/api/alerts/check", {});
+  alert(r.fired.length ? r.fired.map(f => `${f.alert}: ${f.reason}`).join("\n") : "אין דילים חדשים כרגע (ההיסטוריה נבנית עם כל בדיקה)");
+}
+async function loadPrefs() {
+  const p = await api("/api/prefs");
+  $("#prefsBox").innerHTML = `<div>⏱️ שווי שעת טיסה עבורך: <b>${fmt(p.time_value)} ₪</b></div>
+    <div>🔁 "קנס" לכל עצירה: <b>${fmt(p.stop_penalty)} ₪</b></div>
+    <div>🎒 "קנס" לקונקשן עצמאי: <b>${fmt(p.self_transfer_penalty)} ₪</b></div>
+    <div>🚫 חברות שלא אוהב: <b>${(p.disliked_airlines || []).join(", ") || "—"}</b></div>`;
+}
+async function dislike() { const c = $("#dislikeCode").value.trim(); if (c) { await api("/api/prefs/dislike/" + encodeURIComponent(c), {}); loadPrefs(); } }
+
+(async () => {
+  META = await api("/api/meta");
+  const d = new Date(); d.setDate(d.getDate() + 7); $("#dFrom").value = d.toISOString().slice(0, 10);
+  d.setDate(d.getDate() + 30); $("#dTo").value = d.toISOString().slice(0, 10);
+  renderChips();
+  $("#status").textContent = `מקור נתונים: ${META.provider === "demo" ? "דמו (הוסף KIWI_API_KEY לנתונים אמיתיים)" : META.provider} · AI: ${META.ai ? "פעיל" : "כבוי"} · טלגרם: ${META.telegram ? "מחובר" : "לא מחובר"}`;
+})();
+</script>
+</body>
+</html>
