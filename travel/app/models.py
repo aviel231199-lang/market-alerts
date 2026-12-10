@@ -24,6 +24,7 @@ class Itinerary(BaseModel):
     provider: str = "demo"
     warnings: list[str] = []
     score: float = 0
+    declared_stops: int | None = None  # when the provider reports stops without segment details
 
     @computed_field
     @property
@@ -38,7 +39,7 @@ class Itinerary(BaseModel):
     @computed_field
     @property
     def stops(self) -> int:
-        return len(self.segments) - 1
+        return self.declared_stops if self.declared_stops is not None else len(self.segments) - 1
 
     @computed_field
     @property

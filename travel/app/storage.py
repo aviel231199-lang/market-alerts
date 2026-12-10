@@ -1,4 +1,5 @@
 import json
+import os
 import sqlite3
 import statistics
 from datetime import UTC, datetime
@@ -19,7 +20,10 @@ CREATE TABLE IF NOT EXISTS prefs (k TEXT PRIMARY KEY, v TEXT);
 
 class Store:
     def __init__(self, path: str | None = None):
-        self.db = sqlite3.connect(path or settings.db_path, check_same_thread=False)
+        path = path or settings.db_path
+        if os.path.dirname(path):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+        self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
 

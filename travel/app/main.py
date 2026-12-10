@@ -18,6 +18,7 @@ from .packages import build_packages
 from .providers.base import FlightProvider
 from .providers.kiwi import KiwiProvider
 from .providers.mock import MockProvider
+from .providers.travelpayouts import TravelpayoutsProvider
 from .search import DEFAULT_PREFS, search
 from .storage import Store
 
@@ -25,7 +26,15 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 log = logging.getLogger("travel")
 STATIC = Path(__file__).parent / "static"
 
-provider: FlightProvider = KiwiProvider(settings.kiwi_api_key, settings.currency) if settings.kiwi_api_key else MockProvider()
+def make_provider() -> FlightProvider:
+    if settings.travelpayouts_token:
+        return TravelpayoutsProvider(settings.travelpayouts_token, settings.travelpayouts_marker, settings.currency)
+    if settings.kiwi_api_key:
+        return KiwiProvider(settings.kiwi_api_key, settings.currency)
+    return MockProvider()
+
+
+provider: FlightProvider = make_provider()
 store = Store()
 
 

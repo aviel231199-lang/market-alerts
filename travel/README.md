@@ -27,16 +27,26 @@ pytest -q                   # בדיקות
 ```
 
 ## מפתחות (`.env`)
+- `TRAVELPAYOUTS_TOKEN` (מומלץ, חינם): מחירי טיסות אמיתיים מ-Aviasales. נרשמים ב-travelpayouts.com, ואז Profile ← API token. `TRAVELPAYOUTS_MARKER` הוא מזהה השותף שלך, והוא מתווסף לקישורי ההזמנה (עמלה על הזמנות). שימו לב: אלה מחירים מהמטמון של Aviasales, מחיפושים שאנשים עשו בימים האחרונים. הם טובים מאוד לאיתור דילים ומגמות, אבל את המחיר הסופי צריך לאשר בעמוד ההזמנה.
 - `KIWI_API_KEY`: נתוני טיסות אמיתיים דרך Kiwi Tequila, כולל virtual interlining (הקונקשנים העצמאיים של Kiwi). הגישה ל-Tequila מחייבת חשבון שותף מאושר. ספקים נוספים (Amadeus, Duffel, Travelpayouts) נכנסים כמחלקה שיורשת מ-`FlightProvider` בתוך `app/providers/`.
 - `ANTHROPIC_API_KEY`: הבנת טקסט חופשי והמלצות בעברית עם Claude.
 - `TELEGRAM_BOT_TOKEN`: יוצרים בוט אצל @BotFather. שולחים לו `/start` כדי לקבל chat id.
+
+## העלאה לאוויר ב-Railway
+1. נכנסים ל-railway.com ← **New Project** ← **Deploy from GitHub repo** ← בוחרים את `market-alerts`.
+2. בשירות שנוצר: **Settings** ← **Root Directory** = `travel`, ו-**Branch** = הענף עם הקוד. Railway יזהה את `railway.json` ואת ה-Dockerfile לבד.
+3. **Volume:** קליק ימני על השירות ← **Attach Volume** ← Mount path `/data`. בלי זה ההתראות והיסטוריית המחירים יימחקו בכל עדכון.
+4. **Variables:** מוסיפים `DB_PATH=/data/travel.db`, `TRAVELPAYOUTS_TOKEN`, `TRAVELPAYOUTS_MARKER`, ואם רוצים גם `TELEGRAM_BOT_TOKEN` ו-`ANTHROPIC_API_KEY`.
+5. **Settings** ← **Networking** ← **Generate Domain**, ומקבלים כתובת ציבורית לאתר.
+
+השרת רץ ברפליקה אחת בכוונה, כי בדיקת ההתראות והבוט רצים בתוך התהליך. לכן לא כדאי להגדיל את מספר הרפליקות.
 
 ## מבנה
 ```
 app/
   main.py          FastAPI + משימות רקע (התראות, בוט)
   search.py        מנוע החיפוש, קונקשנים עצמאיים, דירוג
-  providers/       mock (דמו דטרמיניסטי), kiwi (אמיתי)
+  providers/       travelpayouts (אמיתי, מומלץ), kiwi (אמיתי), mock (דמו)
   ai.py            ניתוח טקסט בעברית + המלצות (Claude / חוקים)
   packages.py      בונה חבילות (מלונות = דמו, להחלפה ב-API)
   alerts.py        זיהוי דילים מול היסטוריית מחירים
@@ -47,7 +57,7 @@ app/
 ```
 
 ## השלבים הבאים
-1. ספק מלונות אמיתי (Booking / Hotellook / Expedia Rapid) וספק טיסות נוסף להשוואה
+1. ספק מלונות אמיתי (Hotellook דרך Travelpayouts / Booking), וקונקשנים עצמאיים גם על נתוני Travelpayouts
 2. איסוף דילים מערוצי טלגרם ומאתרי מבצעים, עם ה-collectors שכבר קיימים בריפו
 3. מלונות וצימרים בארץ, ומבצעי חגים
 4. גרף היסטוריית מחירים ו"מתי הכי כדאי להזמין"

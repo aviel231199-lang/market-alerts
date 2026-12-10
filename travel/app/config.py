@@ -5,6 +5,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     kiwi_api_key: str | None = None
+    travelpayouts_token: str | None = None
+    travelpayouts_marker: str | None = None  # affiliate id, added to booking links
     telegram_bot_token: str | None = None
     telegram_default_chat_id: str | None = None
     anthropic_api_key: str | None = None

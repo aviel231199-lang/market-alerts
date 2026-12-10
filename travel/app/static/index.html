@@ -294,7 +294,7 @@ async function dislike() { const c = $("#dislikeCode").value.trim(); if (c) { aw
   const d = new Date(); d.setDate(d.getDate() + 7); $("#dFrom").value = d.toISOString().slice(0, 10);
   d.setDate(d.getDate() + 30); $("#dTo").value = d.toISOString().slice(0, 10);
   renderChips();
-  $("#status").textContent = `מקור נתונים: ${META.provider === "demo" ? "דמו (הוסף KIWI_API_KEY לנתונים אמיתיים)" : META.provider} · AI: ${META.ai ? "פעיל" : "כבוי"} · טלגרם: ${META.telegram ? "מחובר" : "לא מחובר"}`;
+  $("#status").textContent = `מקור נתונים: ${META.provider === "demo" ? "דמו (הוסף TRAVELPAYOUTS_TOKEN לנתונים אמיתיים)" : META.provider} · AI: ${META.ai ? "פעיל" : "כבוי"} · טלגרם: ${META.telegram ? "מחובר" : "לא מחובר"}`;
 })();
 </script>
 </body>
