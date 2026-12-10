@@ -1,3 +1,4 @@
+import hashlib
 import asyncio
 import logging
 from contextlib import asynccontextmanager
@@ -7,7 +8,7 @@ from pathlib import Path
 import re
 
 from fastapi import Cookie, FastAPI, HTTPException, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -119,9 +120,26 @@ app = FastAPI(title="Budget Travel Agent", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
+def _asset_version() -> str:
+    h = hashlib.sha1()
+    for name in ("site.js", "site.css"):
+        h.update((STATIC / name).read_bytes())
+    return h.hexdigest()[:10]
+
+
+ASSET_V = _asset_version()
+
+
+def _page(name: str) -> HTMLResponse:
+    """Serve an HTML page with versioned asset links, so phones never keep an old site.js/site.css."""
+    html = (STATIC / name).read_text(encoding="utf-8")
+    html = html.replace('/static/site.js"', f'/static/site.js?v={ASSET_V}"').replace('/static/site.css"', f'/static/site.css?v={ASSET_V}"')
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/")
 async def index():
-    return FileResponse(STATIC / "index.html")
+    return _page("index.html")
 
 
 @app.get("/manifest.webmanifest")
@@ -136,17 +154,17 @@ async def service_worker():
 
 @app.get("/privacy")
 async def privacy_page():
-    return FileResponse(STATIC / "privacy.html")
+    return _page("privacy.html")
 
 
 @app.get("/terms")
 async def terms_page():
-    return FileResponse(STATIC / "terms.html")
+    return _page("terms.html")
 
 
 @app.get("/accessibility")
 async def accessibility_page():
-    return FileResponse(STATIC / "accessibility.html")
+    return _page("accessibility.html")
 
 
 @app.get("/api/meta")

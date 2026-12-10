@@ -1,6 +1,6 @@
 /* Minimal service worker: makes the site installable and keeps the shell available offline.
    API calls always go to the network (prices must be fresh). */
-const CACHE = "trip-shell-v1";
+const CACHE = "trip-shell-v2";
 const SHELL = ["/", "/static/site.css", "/static/site.js", "/static/icons/icon-192.png"];
 
 self.addEventListener("install", e => {

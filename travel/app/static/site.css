@@ -162,7 +162,7 @@ html.a11y-cursor, html.a11y-cursor * { cursor: url("data:image/svg+xml,%3Csvg xm
   .rail-agent .rail-label { display: none; }
   .workspace { padding-bottom: 110px; }
 }
-@media (max-width: 720px) { .toast { bottom: 84px; } }
+
 .pw-wrap { position: relative; display: block; }
 .pw-wrap input { width: 100%; padding-left: 52px; }
 .pw-eye { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: none; background: transparent; font-size: 20px; cursor: pointer; border-radius: 999px; }
@@ -188,3 +188,46 @@ html.a11y-cursor, html.a11y-cursor * { cursor: url("data:image/svg+xml,%3Csvg xm
 .modal .leave-modal p, .leave-modal p { text-align: right; }
 .modal label.leave-skip, .leave-skip { flex-direction: row; align-items: center; justify-content: center; gap: 8px; font-size: 14px; color: #777; }
 .leave-skip input { width: 18px; height: 18px; padding: 0; }
+
+/* Loading line: fills and empties while results load */
+.load-line, .top-load { position: relative; overflow: hidden; height: 4px; border-radius: 999px; background: rgba(5,151,235,0.15); }
+.load-line { width: min(260px, 70%); margin: 18px auto 0; }
+.load-line::after, .top-load::after { content: ""; position: absolute; inset: 0; background: #0597eb; border-radius: inherit;
+  transform-origin: right; animation: loadLine 1.3s ease-in-out infinite; }
+@keyframes loadLine { 0% { transform: scaleX(0); transform-origin: right; } 50% { transform: scaleX(1); transform-origin: right; }
+  50.1% { transform-origin: left; } 100% { transform: scaleX(0); transform-origin: left; } }
+.top-load { position: fixed; top: 0; left: 0; right: 0; z-index: 95; border-radius: 0; height: 3px; opacity: 0; transition: opacity 200ms; pointer-events: none; }
+.top-load.is-on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .load-line::after, .top-load::after { animation-duration: 3s; } }
+
+/* Logo mark + signed-in user button */
+.brand-mark { display: inline-grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; border-radius: 12px; background: #0597eb; }
+.brand-mark svg { transform: scaleX(-1); }
+html, body { overflow-x: clip; }
+.btn-login.is-user { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 6px; max-width: 170px; }
+.login-avatar { display: inline-grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 999px; background: #0e1c38; color: #fff; font-size: 14px; font-weight: 600; }
+.login-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; }
+.user-menu { position: absolute; z-index: 75; background: #fff; border-radius: 20px; padding: 14px; min-width: 220px; max-width: calc(100vw - 24px);
+  box-shadow: 0 12px 40px rgba(14,28,56,0.18); font-family: 'Roboto', 'Heebo', sans-serif; color: #0e1c38; }
+.user-menu[hidden] { display: none; }
+.user-menu-name { font-size: 14px; color: #555b66; margin-bottom: 10px; overflow-wrap: anywhere; }
+.user-menu button { width: 100%; padding: 11px; border: none; border-radius: 999px; background: #f7f5f8; color: #b3261e; font-family: inherit; font-size: 15px; cursor: pointer; }
+.user-menu button:hover { background: #fdecea; }
+@media (max-width: 720px) {
+  .btn-login.is-user { padding: 4px; max-width: none; }
+  .btn-login.is-user .login-name { display: none; }
+  .brand-mark { width: 32px; height: 32px; border-radius: 10px; }
+}
+
+/* Back buttons */
+.back-btn { display: inline-flex; align-items: center; gap: 6px; margin: -6px 0 12px; padding: 8px 14px; border: none; border-radius: 999px;
+  background: #f7f5f8; color: #0e1c38; font-family: inherit; font-size: 15px; cursor: pointer; }
+.back-btn:hover { background: #eceaf0; }
+.leave-modal .back-btn { display: flex; }
+.agent-head button.head-back { width: auto; padding: 0 14px; font-size: 15px; font-family: inherit; }
+.back-link { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 18px; padding: 8px 16px; border-radius: 999px;
+  background: #f7f5f8; color: #0e1c38; text-decoration: none; font-size: 15px; }
+.back-link:hover { background: #eceaf0; }
+.btn-back-deals { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 999px;
+  border: 1px solid #d3d3d3; background: #fff; color: #0e1c38; font-family: inherit; font-size: 15px; cursor: pointer; }
+.btn-back-deals:hover { border-color: #0e1c38; }

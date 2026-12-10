@@ -112,7 +112,12 @@
   const announce = () => document.dispatchEvent(new CustomEvent("auth-change", {detail: window.AUTH.user}));
   function paintLoginBtn() {
     const b = document.getElementById("loginBtn"); if (!b) return;
-    b.textContent = window.AUTH.user ? `שלום, ${window.AUTH.user.username} · יציאה` : "התחברות";
+    const u = window.AUTH.user;
+    if (!u) { b.textContent = "התחברות"; b.classList.remove("is-user"); b.removeAttribute("title"); return; }
+    const short = u.username.split("@")[0];
+    b.innerHTML = `<span class="login-avatar" aria-hidden="true">${esc(short.charAt(0).toUpperCase())}</span><span class="login-name">${esc(short)}</span>`;
+    b.classList.add("is-user"); b.title = u.username;
+    b.setAttribute("aria-label", `החשבון של ${u.username}`);
   }
   fetch("/api/auth/me").then(r => r.json()).then(d => { window.AUTH.user = d.user; paintLoginBtn(); announce(); }).catch(() => {});
 
@@ -159,9 +164,22 @@
     if (asRegister) loginModal.querySelector('[data-mode="register"]').click();
     loginModal.classList.add("is-open"); loginModal.querySelector("[name=username]").focus();
   };
-  document.getElementById("loginBtn")?.addEventListener("click", async () => {
+  const menu = document.createElement("div");
+  menu.className = "user-menu"; menu.hidden = true;
+  menu.innerHTML = `<div class="user-menu-name"></div><button type="button" id="logoutBtn">יציאה מהחשבון</button>`;
+  document.body.append(menu);
+  const closeMenu = () => { menu.hidden = true; };
+  document.addEventListener("click", e => { if (!menu.hidden && !menu.contains(e.target) && e.target.closest("#loginBtn") === null) closeMenu(); });
+  menu.querySelector("#logoutBtn").addEventListener("click", async () => {
+    closeMenu(); await post("/api/auth/logout"); window.AUTH.user = null; paintLoginBtn(); announce();
+  });
+  document.getElementById("loginBtn")?.addEventListener("click", e => {
     if (!window.AUTH.user) return window.openLogin();
-    await post("/api/auth/logout"); window.AUTH.user = null; paintLoginBtn(); announce();
+    const r = e.currentTarget.getBoundingClientRect();
+    menu.querySelector(".user-menu-name").textContent = `מחובר/ת בתור ${window.AUTH.user.username}`;
+    menu.style.top = (r.bottom + window.scrollY + 8) + "px";
+    menu.style.left = Math.max(12, r.left) + "px";
+    menu.hidden = !menu.hidden;
   });
 
   /* ---- Side rail ---- */
@@ -357,4 +375,68 @@
     leave.classList.add("is-open");
     leave.querySelector("#leaveGo").focus();
   }, true);
+})();
+
+/* ---- Thin loading line at the top of the screen while the site talks to the server ---- */
+(() => {
+  const bar = document.createElement("div");
+  bar.className = "top-load"; bar.setAttribute("aria-hidden", "true");
+  document.body.append(bar);
+  let busy = 0;
+  const quiet = /\/api\/(auth\/me|meta)\b/;
+  const orig = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const url = typeof input === "string" ? input : input?.url || "";
+    if (!url.includes("/api/") || quiet.test(url)) return orig(input, init);
+    busy++; bar.classList.add("is-on");
+    return orig(input, init).finally(() => { if (--busy <= 0) { busy = 0; bar.classList.remove("is-on"); } });
+  };
+})();
+
+/* ---- "Back" everywhere: a back button in every window, and the phone's back gesture closes it ---- */
+(() => {
+  const closeOverlay = el => {
+    const c = el.querySelector("[data-close]:not(.back-btn), .a11y-close");
+    if (c) c.click(); else el.classList.remove("is-open");
+  };
+  const overlays = [...document.querySelectorAll(".modal-backdrop, .agent-drawer, .a11y-panel")];
+  overlays.forEach(el => {
+    const box = el.querySelector(".modal");
+    if (box) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "back-btn"; b.innerHTML = '<span aria-hidden="true">→</span> חזור';
+      b.addEventListener("click", () => closeOverlay(el));
+      box.prepend(b);
+    }
+  });
+  const head = document.querySelector(".agent-head [data-close]");
+  if (head) { head.classList.add("head-back"); head.innerHTML = '<span aria-hidden="true">→</span> חזור'; head.setAttribute("aria-label", "חזור"); }
+
+  const stack = []; let ignorePops = 0;
+  const watch = new MutationObserver(records => records.forEach(({target: el}) => {
+    const open = el.classList.contains("is-open");
+    if (open && !stack.includes(el)) { stack.push(el); history.pushState({overlay: true}, ""); }
+    else if (!open && stack.includes(el)) {
+      stack.splice(stack.indexOf(el), 1);
+      if (el._byPop) el._byPop = false;
+      else { ignorePops++; history.back(); }
+    }
+  }));
+  overlays.forEach(el => watch.observe(el, {attributes: true, attributeFilter: ["class"]}));
+  window.addEventListener("popstate", () => {
+    if (ignorePops > 0) { ignorePops--; return; }
+    const el = stack[stack.length - 1];
+    if (el) { el._byPop = true; closeOverlay(el); }
+  });
+
+  // Legal pages: a back link above the title
+  const legal = document.querySelector("main.legal");
+  if (legal) {
+    const a = document.createElement("a");
+    a.className = "back-link"; a.href = "/"; a.innerHTML = '<span aria-hidden="true">→</span> חזרה לאתר';
+    a.addEventListener("click", e => {
+      if (document.referrer && new URL(document.referrer).origin === location.origin) { e.preventDefault(); history.back(); }
+    });
+    legal.prepend(a);
+  }
 })();
