@@ -41,6 +41,12 @@ pytest -q                   # בדיקות
 
 השרת רץ ברפליקה אחת בכוונה, כי בדיקת ההתראות והבוט רצים בתוך התהליך. לכן לא כדאי להגדיל את מספר הרפליקות.
 
+## עיצוב עם Juice (סקיל)
+הריפו כולל את הסקיל הרשמי של [Juice](https://tryjuice.ai/manifesto), מודל AI שמתמחה בעיצוב. כש-Claude מתבקש לעצב או לעצב מחדש מסך כלשהו, הוא מבקש מ-Juice כיוון עיצובי ובונה לפיו.
+- הסקיל: `.claude/skills/juice/SKILL.md` (הועתק כמו שהוא מ-`https://tryjuice.ai/platform/skills/juice/SKILL.md`)
+- שרת ה-MCP: `.mcp.json` ← `https://api.tryjuice.ai/mcp`. בשימוש הראשון נפתח חלון התחברות לחשבון Juice
+- זה שירות בתשלום לפי קרדיטים: https://tryjuice.ai/platform/dashboard/billing
+
 ## מבנה
 ```
 app/

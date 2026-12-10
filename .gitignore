@@ -32,3 +32,6 @@ mobile/ios/.symlinks/
 .idea/
 .vscode/
 *.iml
+
+# MCP servers config (no secrets)
+!.mcp.json
