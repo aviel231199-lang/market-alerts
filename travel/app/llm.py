@@ -37,17 +37,18 @@ def _allowed() -> bool:
     return True
 
 
-async def _pick_gemini_model(client: httpx.AsyncClient) -> str:
-    """Use GEMINI_MODEL if set, else the newest stable Flash model this key can call."""
+async def _gemini_models(client: httpx.AsyncClient) -> list[str]:
+    """GEMINI_MODEL if set, else this key's stable Flash models, newest first, then the Lite ones.
+    Each model has its own free quota, so when one runs out the next one is used."""
     if settings.gemini_model:
-        return settings.gemini_model
-    if "name" in _gemini_model:
-        return _gemini_model["name"]
+        return [settings.gemini_model]
+    if "list" in _gemini_model:
+        return _gemini_model["list"]
     r = await client.get(f"{GEMINI}/models", params={"pageSize": 200}, headers={"x-goog-api-key": settings.gemini_api_key})
     r.raise_for_status()
     names = [m["name"].removeprefix("models/") for m in r.json().get("models", [])
              if "generateContent" in m.get("supportedGenerationMethods", [])]
-    bad = ("lite", "image", "tts", "live", "audio", "preview", "exp", "thinking", "embedding", "8b")
+    bad = ("image", "tts", "live", "audio", "preview", "exp", "thinking", "embedding", "8b")
     flash = [n for n in names if "flash" in n and not any(b in n for b in bad) and not n.endswith("-latest")]
     flash = flash or [n for n in names if "flash" in n]
     if not flash:
@@ -56,9 +57,14 @@ async def _pick_gemini_model(client: httpx.AsyncClient) -> str:
     def version(n: str) -> tuple:
         nums = [int(x) if x.isdigit() else 0 for x in n.replace("gemini-", "").split("-")[0].split(".")]
         return tuple(nums) + (-len(n),)
-    _gemini_model["name"] = max(flash, key=version)
-    log.info("Using Gemini model %s", _gemini_model["name"])
-    return _gemini_model["name"]
+    full = sorted([n for n in flash if "lite" not in n], key=version, reverse=True)
+    lite = sorted([n for n in flash if "lite" in n], key=version, reverse=True)
+    _gemini_model["list"] = (full + lite)[:6]
+    log.info("Gemini models in order: %s", _gemini_model["list"])
+    return _gemini_model["list"]
+
+
+_exhausted: dict[str, float] = {}  # model -> time its quota may be back
 
 
 async def _gemini(system: str, messages: list[dict], want_json: bool) -> str:
@@ -66,12 +72,22 @@ async def _gemini(system: str, messages: list[dict], want_json: bool) -> str:
     body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
             "generationConfig": {"temperature": 0.3, **({"responseMimeType": "application/json"} if want_json else {})}}
     async with httpx.AsyncClient(timeout=25) as client:
-        model = await _pick_gemini_model(client)
-        r = await client.post(f"{GEMINI}/models/{model}:generateContent", json=body,
-                              headers={"x-goog-api-key": settings.gemini_api_key})
-        r.raise_for_status()
-        cand = r.json()["candidates"][0]
-        return "".join(p.get("text", "") for p in cand["content"]["parts"] if not p.get("thought"))
+        models = [m for m in await _gemini_models(client) if _exhausted.get(m, 0) < time.time()]
+        if not models:
+            raise httpx.HTTPStatusError("all Gemini models are out of quota", request=None,
+                                        response=httpx.Response(429, json={"error": {"message": "all Gemini models are out of quota for now"}}))
+        for i, model in enumerate(models):
+            r = await client.post(f"{GEMINI}/models/{model}:generateContent", json=body,
+                                  headers={"x-goog-api-key": settings.gemini_api_key})
+            if r.status_code == 429 and i < len(models) - 1:
+                _exhausted[model] = time.time() + 3600  # try this model again in an hour
+                log.info("Gemini %s is out of quota, trying %s", model, models[i + 1])
+                continue
+            r.raise_for_status()
+            _gemini_model["name"] = model
+            cand = r.json()["candidates"][0]
+            return "".join(p.get("text", "") for p in cand["content"]["parts"] if not p.get("thought"))
+    raise RuntimeError("unreachable")
 
 
 async def _claude(system: str, messages: list[dict], schema: dict | None) -> str:
@@ -103,11 +119,11 @@ async def complete(system: str, messages: list[dict], schema: dict | None = None
         detail = ""
         if status:
             try:
-                detail = (e.response.json().get("error") or {}).get("message", "")[:300]
+                detail = (e.response.json().get("error") or {}).get("message", "")[:700]
             except Exception:
-                detail = e.response.text[:300]
+                detail = e.response.text[:700]
         STATUS["last_error"] = f"{status or type(e).__name__}: {detail or str(e)[:200]}"
-        if status == 429:  # rate limit or quota: stop trying for a minute instead of slowing every request
-            STATUS["pause_until"] = time.time() + 60
+        if status == 429:  # every model is rate limited or out of quota: stop trying for a while
+            STATUS["pause_until"] = time.time() + 300
         log.warning("AI call failed (%s): %s", provider_name(), STATUS["last_error"])
         return None
