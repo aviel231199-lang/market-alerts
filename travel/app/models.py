@@ -85,6 +85,7 @@ class AlertRule(BaseModel):
     drop_pct: float = 15  # or when X% under the historical median
     chat_id: str | None = None
     active: bool = True
+    user_id: int | None = None
 
 
 class Hotel(BaseModel):

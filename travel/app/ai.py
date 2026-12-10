@@ -1,5 +1,5 @@
 """Free-text Hebrew search ("סופ"ש זול ביוון בנובמבר עד 800 ש"ח") and written recommendations.
-Uses Claude when ANTHROPIC_API_KEY is set, otherwise a rule-based Hebrew parser."""
+Uses an AI model (Gemini or Claude, see llm.py) when configured, otherwise a rule-based Hebrew parser."""
 import json
 import logging
 import re
@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from pydantic import BaseModel
 
 from .airports import AIRPORTS, REGIONS, name_he
-from .config import settings
+from . import llm
 from .models import SearchQuery, Trip
 
 log = logging.getLogger(__name__)
@@ -89,32 +89,16 @@ def heuristic_parse(text: str, today: date | None = None) -> SearchQuery:
         sort="cheapest" if "הכי זול" in t else "best")
 
 
-_usage = {"day": None, "calls": 0}
+def _json_text(raw: str) -> str:
+    raw = raw.strip()
+    if raw.startswith("```"):
+        raw = raw.strip("`").removeprefix("json").strip()
+    return raw
 
 
-def _ai_allowed() -> bool:
-    """Daily cap on Claude calls, so a busy day can't run up the bill."""
-    if not settings.anthropic_api_key:
-        return False
+def _parse_system() -> str:
     today = date.today()
-    if _usage["day"] != today:
-        _usage["day"], _usage["calls"] = today, 0
-    if _usage["calls"] >= settings.ai_daily_limit:
-        return False
-    _usage["calls"] += 1
-    return True
-
-
-def _client():
-    import anthropic
-    return anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
-
-
-async def parse_text(text: str) -> SearchQuery:
-    if not _ai_allowed():
-        return heuristic_parse(text)
-    today = date.today()
-    system = (
+    return (
         "You convert a traveller's free-text request (usually Hebrew) from Israel into flight-search parameters. "
         f"Today is {today.isoformat()}. Origin is always Tel Aviv. "
         f"destination: list of IATA codes from {sorted(AIRPORTS)} and/or region keys {sorted(REGIONS)} or 'anywhere'. "
@@ -122,27 +106,25 @@ async def parse_text(text: str) -> SearchQuery:
         "if none is given use the next 60 days. Weekend trips: weekends_only=true, nights 2-3. "
         "max_price is the total budget in ILS for all travellers, 0 if not mentioned. "
         "max_stops: 0 if they want direct flights, else 2. sort: cheapest | best | fastest.")
+
+
+async def parse_text(text: str) -> SearchQuery:
     schema = ParsedQuery.model_json_schema()
     schema["additionalProperties"] = False
-    try:
-        resp = await _client().beta.messages.create(
-            model=settings.claude_model, max_tokens=2000, system=system,
-            messages=[{"role": "user", "content": text}],
-            output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}},
-            betas=["server-side-fallback-2026-07-01"], fallbacks="default")
-        if resp.stop_reason != "end_turn":
-            raise ValueError(f"stop_reason={resp.stop_reason}")
-        raw = next(b.text for b in resp.content if b.type == "text")
-        p = ParsedQuery.model_validate_json(raw)
-    except Exception as e:  # fall back to the rule-based parser on any failure
-        log.warning("Claude parse failed, using heuristic parser: %s", e)
+    raw = await llm.complete(_parse_system(), [{"role": "user", "text": text}], schema)
+    if raw is None:
         return heuristic_parse(text)
-    return SearchQuery(
-        destination=p.destination or ["anywhere"], date_from=date.fromisoformat(p.date_from),
-        date_to=date.fromisoformat(p.date_to), nights_min=None if p.one_way else p.nights_min,
-        nights_max=None if p.one_way else p.nights_max, max_price=p.max_price or None,
-        weekends_only=p.weekends_only, max_stops=p.max_stops, allow_self_transfer=p.max_stops > 0,
-        adults=max(1, p.adults), sort=p.sort if p.sort in ("cheapest", "best", "fastest") else "best")
+    try:
+        p = ParsedQuery.model_validate_json(_json_text(raw))
+        return SearchQuery(
+            destination=p.destination or ["anywhere"], date_from=date.fromisoformat(p.date_from),
+            date_to=date.fromisoformat(p.date_to), nights_min=None if p.one_way else max(1, p.nights_min),
+            nights_max=None if p.one_way else max(1, p.nights_max, p.nights_min), max_price=p.max_price or None,
+            weekends_only=p.weekends_only, max_stops=p.max_stops, allow_self_transfer=p.max_stops > 0,
+            adults=max(1, p.adults), sort=p.sort if p.sort in ("cheapest", "best", "fastest") else "best")
+    except Exception as e:  # malformed AI output: use the rule-based parser
+        log.warning("AI parse unusable, using heuristic parser: %s", e)
+        return heuristic_parse(text)
 
 
 def _summary(trips: list[Trip]) -> list[dict]:
@@ -168,20 +150,43 @@ def template_recommendation(trips: list[Trip]) -> str:
     return "\n".join(parts)
 
 
+RECOMMEND_SYSTEM = ("אתה סוכן נסיעות ישראלי חסכן וכן. כתוב בעברית, קצר (עד 6 שורות), עם המלצה ברורה: "
+                    "הכי משתלם, הכי זול, הכי נוח, ואזהרה אם יש קונקשן עצמאי. אל תמציא נתונים שלא מופיעים.")
+
+
 async def recommend(trips: list[Trip], request: str = "") -> str:
-    if not trips or not _ai_allowed():
+    if not trips:
         return template_recommendation(trips)
+    text = await llm.complete(RECOMMEND_SYSTEM, [{"role": "user", "text":
+        f"בקשה: {request}\nתוצאות: {json.dumps(_summary(trips), ensure_ascii=False)}"}])
+    return text.strip() if text and text.strip() else template_recommendation(trips)
+
+
+class ChatTurn(BaseModel):
+    reply: str
+    search_request: str  # empty when no flight search is needed
+
+
+CHAT_SYSTEM = (
+    "אתה 'הסוכן' של אתר סוכן החופשות: עוזר אישי בעברית שעוזר לישראלים למצוא טיסות, מלונות וחופשות בזול, בעצמם, בלי סוכני נסיעות. "
+    "דבר בעברית פשוטה, חמה וקצרה (עד 5 שורות). "
+    "אם המשתמש מבקש טיסה, דיל, יעד, תאריכים או מחיר, כתוב ב-search_request ניסוח קצר של החיפוש בעברית "
+    "(למשל: 'סופ\"ש ביוון בפברואר עד 900 ש\"ח לזוג'), וב-reply משפט קצר שאתה מחפש. "
+    "אם זו שאלה כללית (ויזה, כבודה, מה לעשות ביעד, טיפים לחיסכון, מלונות וצימרים), ענה ב-reply והשאר search_request ריק. "
+    "על מלונות וצימרים: תן טיפים והפנה ללשונית 'מלונות וצימרים' באתר. "
+    "אל תמציא מחירים, זמני טיסה או זמינות: מחירים מגיעים רק מהחיפוש של האתר. "
+    "דברים שמשתנים (ויזות, דרישות כניסה): אמור שכדאי לוודא באתר הרשמי.")
+
+
+async def chat(history: list[dict]) -> dict:
+    """history: [{"role": "user"|"assistant", "text"}]. Returns {"reply", "search_request"}."""
+    history = [m for m in history if m.get("text")][-12:]
+    last = history[-1]["text"] if history else ""
+    raw = await llm.complete(CHAT_SYSTEM, history, ChatTurn.model_json_schema() | {"additionalProperties": False})
+    if raw is None:  # no AI: treat the message as a search
+        return {"reply": "מחפש לך…", "search_request": last, "ai": False}
     try:
-        resp = await _client().beta.messages.create(
-            model=settings.claude_model, max_tokens=4000,
-            system="אתה סוכן נסיעות ישראלי חסכן וכן. כתוב בעברית, קצר (עד 6 שורות), עם המלצה ברורה: "
-                   "הכי משתלם, הכי זול, הכי נוח, ואזהרה אם יש קונקשן עצמאי. אל תמציא נתונים שלא מופיעים.",
-            messages=[{"role": "user", "content": f"בקשה: {request}\nתוצאות: {json.dumps(_summary(trips), ensure_ascii=False)}"}],
-            output_config={"effort": "low"},
-            betas=["server-side-fallback-2026-07-01"], fallbacks="default")
-        if resp.stop_reason == "refusal":
-            return template_recommendation(trips)
-        return "".join(b.text for b in resp.content if b.type == "text").strip()
-    except Exception as e:
-        log.warning("Claude recommendation failed: %s", e)
-        return template_recommendation(trips)
+        t = ChatTurn.model_validate_json(_json_text(raw))
+        return {"reply": t.reply, "search_request": t.search_request.strip(), "ai": True}
+    except Exception:
+        return {"reply": raw.strip(), "search_request": "", "ai": True}

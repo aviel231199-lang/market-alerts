@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     telegram_bot_token: str | None = None
     telegram_default_chat_id: str | None = None
     anthropic_api_key: str | None = None
+    gemini_api_key: str | None = None  # free tier at aistudio.google.com; used before Claude when set
+    gemini_model: str | None = None  # optional; by default the newest stable Flash model is picked
     claude_model: str = "claude-opus-5-5"
     ai_daily_limit: int = 150  # max Claude calls per day; after that the free rule-based parser is used
     contact_email: str | None = None  # shown in the footer and legal pages

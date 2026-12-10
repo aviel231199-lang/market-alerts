@@ -1,5 +1,8 @@
+import hashlib
+import hmac
 import json
 import os
+import secrets
 import sqlite3
 import statistics
 from datetime import UTC, datetime
@@ -15,7 +18,15 @@ CREATE TABLE IF NOT EXISTS price_history (
   route TEXT, depart TEXT, nights INTEGER, price REAL, seen_at TEXT);
 CREATE INDEX IF NOT EXISTS ix_hist_route ON price_history(route);
 CREATE TABLE IF NOT EXISTS prefs (k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE COLLATE NOCASE, pw_hash TEXT, salt TEXT,
+  telegram_chat_id TEXT, created TEXT);
+CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER, created TEXT);
 """
+
+
+def _hash(password: str, salt: str) -> str:
+    return hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1).hex()
 
 
 class Store:
@@ -26,23 +37,77 @@ class Store:
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(alerts)")}
+        if "user_id" not in cols:
+            self.db.execute("ALTER TABLE alerts ADD COLUMN user_id INTEGER")
+            self.db.commit()
+
+    # ---- users
+    def create_user(self, username: str, password: str) -> dict | None:
+        salt = secrets.token_hex(16)
+        try:
+            cur = self.db.execute("INSERT INTO users(username, pw_hash, salt, created) VALUES (?,?,?,?)",
+                                  (username, _hash(password, salt), salt, datetime.now(UTC).isoformat()))
+        except sqlite3.IntegrityError:
+            return None
+        self.db.commit()
+        return self.user(cur.lastrowid)
+
+    def check_login(self, username: str, password: str) -> dict | None:
+        r = self.db.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
+        if r and hmac.compare_digest(r["pw_hash"], _hash(password, r["salt"])):
+            return self.user(r["id"])
+        return None
+
+    def user(self, user_id: int) -> dict | None:
+        r = self.db.execute("SELECT id, username, telegram_chat_id FROM users WHERE id=?", (user_id,)).fetchone()
+        return dict(r) if r else None
+
+    def set_user_chat(self, user_id: int, chat_id: str | None) -> None:
+        self.db.execute("UPDATE users SET telegram_chat_id=? WHERE id=?", (chat_id, user_id))
+        self.db.commit()
+
+    def new_session(self, user_id: int) -> str:
+        token = secrets.token_urlsafe(32)
+        self.db.execute("INSERT INTO sessions VALUES (?,?,?)", (token, user_id, datetime.now(UTC).isoformat()))
+        self.db.commit()
+        return token
+
+    def session_user(self, token: str | None) -> dict | None:
+        if not token:
+            return None
+        r = self.db.execute("SELECT user_id FROM sessions WHERE token=?", (token,)).fetchone()
+        return self.user(r[0]) if r else None
+
+    def end_session(self, token: str) -> None:
+        self.db.execute("DELETE FROM sessions WHERE token=?", (token,))
+        self.db.commit()
 
     # ---- alerts
-    def add_alert(self, a: AlertRule) -> AlertRule:
+    def add_alert(self, a: AlertRule, user_id: int | None = None) -> AlertRule:
         cur = self.db.execute(
-            "INSERT INTO alerts(name, query, target_price, drop_pct, chat_id, active) VALUES (?,?,?,?,?,?)",
-            (a.name, a.query.model_dump_json(), a.target_price, a.drop_pct, a.chat_id, int(a.active)))
+            "INSERT INTO alerts(name, query, target_price, drop_pct, chat_id, active, user_id) VALUES (?,?,?,?,?,?,?)",
+            (a.name, a.query.model_dump_json(), a.target_price, a.drop_pct, a.chat_id, int(a.active), user_id))
         self.db.commit()
         return a.model_copy(update={"id": cur.lastrowid})
 
-    def alerts(self, active_only: bool = False) -> list[AlertRule]:
-        rows = self.db.execute("SELECT * FROM alerts" + (" WHERE active=1" if active_only else "")).fetchall()
+    def alerts(self, active_only: bool = False, user_id: int | None = None) -> list[AlertRule]:
+        where, args = [], []
+        if active_only:
+            where.append("active=1")
+        if user_id is not None:
+            where.append("user_id=?")
+            args.append(user_id)
+        rows = self.db.execute("SELECT * FROM alerts" + (" WHERE " + " AND ".join(where) if where else ""), args).fetchall()
         return [AlertRule(id=r["id"], name=r["name"], query=SearchQuery.model_validate_json(r["query"]),
                           target_price=r["target_price"], drop_pct=r["drop_pct"], chat_id=r["chat_id"],
-                          active=bool(r["active"])) for r in rows]
+                          active=bool(r["active"]), user_id=r["user_id"]) for r in rows]
 
-    def delete_alert(self, alert_id: int) -> None:
-        self.db.execute("DELETE FROM alerts WHERE id=?", (alert_id,))
+    def delete_alert(self, alert_id: int, user_id: int | None = None) -> None:
+        if user_id is None:
+            self.db.execute("DELETE FROM alerts WHERE id=?", (alert_id,))
+        else:
+            self.db.execute("DELETE FROM alerts WHERE id=? AND user_id=?", (alert_id, user_id))
         self.db.commit()
 
     def last_alert_price(self, alert_id: int) -> float | None:
@@ -70,9 +135,19 @@ class Store:
             "SELECT depart, nights, price, seen_at FROM price_history WHERE route=? ORDER BY seen_at DESC LIMIT 200", (route,))]
 
     # ---- preferences
-    def prefs(self) -> dict:
-        return {r["k"]: json.loads(r["v"]) for r in self.db.execute("SELECT k, v FROM prefs")}
+    # Keys are "u<id>:<name>" for a signed-in user and plain "<name>" for guests.
+    def prefs(self, user_id: int | None = None) -> dict:
+        prefix = f"u{user_id}:" if user_id else ""
+        out = {}
+        for r in self.db.execute("SELECT k, v FROM prefs"):
+            k = r["k"]
+            if prefix and k.startswith(prefix):
+                out[k[len(prefix):]] = json.loads(r["v"])
+            elif not prefix and ":" not in k:
+                out[k] = json.loads(r["v"])
+        return out
 
-    def set_pref(self, k: str, v) -> None:
-        self.db.execute("INSERT OR REPLACE INTO prefs VALUES (?,?)", (k, json.dumps(v)))
+    def set_pref(self, k: str, v, user_id: int | None = None) -> None:
+        key = f"u{user_id}:{k}" if user_id else k
+        self.db.execute("INSERT OR REPLACE INTO prefs VALUES (?,?)", (key, json.dumps(v)))
         self.db.commit()

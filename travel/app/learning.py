@@ -9,9 +9,9 @@ def _hours(t: dict) -> float:
     return t["duration_min"] / 60
 
 
-def learn_from_choice(store: Store, chosen: dict, alternatives: list[dict]) -> dict:
+def learn_from_choice(store: Store, chosen: dict, alternatives: list[dict], user_id: int | None = None) -> dict:
     """chosen/alternatives: {"price", "duration_min", "stops", "self_transfer", "airlines"}"""
-    prefs = {**DEFAULT_PREFS, **store.prefs()}
+    prefs = {**DEFAULT_PREFS, **store.prefs(user_id)}
     tv = prefs["time_value"]
     for alt in alternatives:
         dp = chosen["price"] - alt["price"]
@@ -28,12 +28,12 @@ def learn_from_choice(store: Store, chosen: dict, alternatives: list[dict]) -> d
             prefs["stop_penalty"] = min(300, prefs["stop_penalty"] + 0.2 * dp)
     prefs["time_value"] = round(max(5, min(tv, 300)), 1)
     for k in ("time_value", "stop_penalty", "self_transfer_penalty"):
-        store.set_pref(k, round(prefs[k], 1))
+        store.set_pref(k, round(prefs[k], 1), user_id)
     return prefs
 
 
-def dislike_airline(store: Store, code: str) -> list[str]:
-    cur = set(store.prefs().get("disliked_airlines", []))
+def dislike_airline(store: Store, code: str, user_id: int | None = None) -> list[str]:
+    cur = set(store.prefs(user_id).get("disliked_airlines", []))
     cur.add(code.upper())
-    store.set_pref("disliked_airlines", sorted(cur))
+    store.set_pref("disliked_airlines", sorted(cur), user_id)
     return sorted(cur)

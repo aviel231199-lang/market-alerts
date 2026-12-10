@@ -4,12 +4,14 @@ from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+import re
+
+from fastapi import Cookie, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import ai, telegram_bot
+from . import ai, llm, telegram_bot
 from .airports import AIRPORTS, REGION_HE, REGIONS
 from .alerts import check_alert, format_trip
 from .config import settings
@@ -39,15 +41,15 @@ provider: FlightProvider = make_provider()
 store = Store()
 
 
-def prefs() -> dict:
-    return {**DEFAULT_PREFS, **store.prefs()}
+def prefs(user_id: int | None = None) -> dict:
+    return {**DEFAULT_PREFS, **store.prefs(user_id)}
 
 
 async def run_alerts() -> list[dict]:
     fired = []
     for rule in store.alerts(active_only=True):
         try:
-            hit = await check_alert(provider, store, rule, prefs())
+            hit = await check_alert(provider, store, rule, prefs(rule.user_id))
         except Exception as e:
             log.warning("alert %s failed: %s", rule.id, e)
             continue
@@ -122,6 +124,16 @@ async def index():
     return FileResponse(STATIC / "index.html")
 
 
+@app.get("/manifest.webmanifest")
+async def manifest():
+    return FileResponse(STATIC / "manifest.webmanifest", media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+async def service_worker():
+    return FileResponse(STATIC / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/privacy")
 async def privacy_page():
     return FileResponse(STATIC / "privacy.html")
@@ -139,14 +151,103 @@ async def accessibility_page():
 
 @app.get("/api/meta")
 async def meta():
-    return {"provider": provider.name, "ai": bool(settings.anthropic_api_key), "telegram": bool(settings.telegram_bot_token),
+    return {"provider": provider.name, "ai": llm.provider_name(), "telegram": bool(settings.telegram_bot_token),
             "contact_email": settings.contact_email,
             "airports": {k: v["he"] for k, v in AIRPORTS.items()}, "regions": REGION_HE, "region_codes": REGIONS}
 
 
+# ---- accounts (simple username + password; the session lives in an http-only cookie)
+SESSION_COOKIE = "session"
+USERNAME_RE = re.compile(r"^[\w\u0590-\u05FF.\-]{3,30}$")
+
+
+def current_user(session: str | None) -> dict | None:
+    return store.session_user(session)
+
+
+def uid(session: str | None) -> int | None:
+    u = current_user(session)
+    return u["id"] if u else None
+
+
+class Credentials(BaseModel):
+    username: str
+    password: str
+
+
+def _login_response(response: Response, user: dict) -> dict:
+    token = store.new_session(user["id"])
+    response.set_cookie(SESSION_COOKIE, token, max_age=60 * 60 * 24 * 365, httponly=True, samesite="lax", secure=True)
+    return user
+
+
+@app.post("/api/auth/register")
+async def register(body: Credentials, response: Response):
+    name = body.username.strip()
+    if not USERNAME_RE.match(name):
+        raise HTTPException(400, "שם משתמש: 3 עד 30 תווים, אותיות, מספרים, נקודה או מקף")
+    if len(body.password) < 6:
+        raise HTTPException(400, "הסיסמה צריכה להיות באורך 6 תווים לפחות")
+    user = store.create_user(name, body.password)
+    if not user:
+        raise HTTPException(409, "שם המשתמש הזה כבר תפוס")
+    return _login_response(response, user)
+
+
+@app.post("/api/auth/login")
+async def login(body: Credentials, response: Response):
+    user = store.check_login(body.username.strip(), body.password)
+    if not user:
+        raise HTTPException(401, "שם משתמש או סיסמה לא נכונים")
+    return _login_response(response, user)
+
+
+@app.post("/api/auth/logout")
+async def logout(response: Response, session: str | None = Cookie(None)):
+    if session:
+        store.end_session(session)
+    response.delete_cookie(SESSION_COOKIE)
+    return {"ok": True}
+
+
+@app.get("/api/auth/me")
+async def me(session: str | None = Cookie(None)):
+    return {"user": current_user(session)}
+
+
+class ChatIdBody(BaseModel):
+    chat_id: str | None = None
+
+
+@app.post("/api/auth/telegram")
+async def set_telegram(body: ChatIdBody, session: str | None = Cookie(None)):
+    u = current_user(session)
+    if not u:
+        raise HTTPException(401, "צריך להתחבר")
+    store.set_user_chat(u["id"], (body.chat_id or "").strip() or None)
+    return store.user(u["id"])
+
+
+# ---- the chat agent
+class ChatBody(BaseModel):
+    messages: list[dict]
+
+
+@app.post("/api/chat")
+async def api_chat(body: ChatBody, session: str | None = Cookie(None)):
+    turn = await ai.chat(body.messages)
+    if not turn["search_request"]:
+        return {"reply": turn["reply"], "trips": [], "query": None}
+    q = await ai.parse_text(turn["search_request"])
+    trips = (await search(provider, q, prefs(uid(session))))[:4]
+    rec = await ai.recommend(trips, turn["search_request"]) if trips else \
+        "לא מצאתי טיסות שמתאימות לבקשה הזו. נסו תאריכים גמישים יותר, יעד רחב יותר או תקציב גבוה יותר."
+    return {"reply": rec, "trips": trips, "query": q}
+
+
 @app.post("/api/search")
-async def api_search(q: SearchQuery):
-    trips = await search(provider, q, prefs())
+async def api_search(q: SearchQuery, session: str | None = Cookie(None)):
+    trips = await search(provider, q, prefs(uid(session)))
     return {"trips": trips, "recommendation": ai.template_recommendation(trips)}
 
 
@@ -155,9 +256,9 @@ class Ask(BaseModel):
 
 
 @app.post("/api/ask")
-async def api_ask(body: Ask):
+async def api_ask(body: Ask, session: str | None = Cookie(None)):
     q = await ai.parse_text(body.text)
-    trips = await search(provider, q, prefs())
+    trips = await search(provider, q, prefs(uid(session)))
     return {"query": q, "trips": trips, "recommendation": await ai.recommend(trips, body.text)}
 
 
@@ -188,14 +289,23 @@ async def api_packages(body: PackageReq):
     return {"packages": build_packages(body.trip, body.adults, body.trip_adults)}
 
 
+def _need_user(session: str | None) -> dict:
+    u = current_user(session)
+    if not u:
+        raise HTTPException(401, "כדי לשמור התראות צריך להתחבר")
+    return u
+
+
 @app.get("/api/alerts")
-async def list_alerts():
-    return store.alerts()
+async def list_alerts(session: str | None = Cookie(None)):
+    u = current_user(session)
+    return store.alerts(user_id=u["id"]) if u else []
 
 
 @app.post("/api/alerts")
-async def add_alert(a: AlertRule):
-    return store.add_alert(a)
+async def add_alert(a: AlertRule, session: str | None = Cookie(None)):
+    u = _need_user(session)
+    return store.add_alert(a.model_copy(update={"chat_id": a.chat_id or u["telegram_chat_id"], "user_id": u["id"]}), u["id"])
 
 
 class AskAlert(BaseModel):
@@ -204,14 +314,17 @@ class AskAlert(BaseModel):
 
 
 @app.post("/api/alerts/from-text")
-async def add_alert_text(body: AskAlert):
+async def add_alert_text(body: AskAlert, session: str | None = Cookie(None)):
+    u = _need_user(session)
     q = await ai.parse_text(body.text)
-    return store.add_alert(AlertRule(name=body.text[:60], query=q, target_price=q.max_price, chat_id=body.chat_id))
+    return store.add_alert(AlertRule(name=body.text[:60], query=q, target_price=q.max_price,
+                                     chat_id=body.chat_id or u["telegram_chat_id"]), u["id"])
 
 
 @app.delete("/api/alerts/{alert_id}")
-async def del_alert(alert_id: int):
-    store.delete_alert(alert_id)
+async def del_alert(alert_id: int, session: str | None = Cookie(None)):
+    u = _need_user(session)
+    store.delete_alert(alert_id, u["id"])
     return {"ok": True}
 
 
@@ -226,8 +339,8 @@ async def history(route: str):
 
 
 @app.get("/api/prefs")
-async def get_prefs():
-    return prefs()
+async def get_prefs(session: str | None = Cookie(None)):
+    return prefs(uid(session))
 
 
 class Feedback(BaseModel):
@@ -236,15 +349,15 @@ class Feedback(BaseModel):
 
 
 @app.post("/api/feedback")
-async def feedback(body: Feedback):
-    return learn_from_choice(store, body.chosen, body.alternatives)
+async def feedback(body: Feedback, session: str | None = Cookie(None)):
+    return learn_from_choice(store, body.chosen, body.alternatives, uid(session))
 
 
 @app.post("/api/prefs/dislike/{airline}")
-async def dislike(airline: str):
+async def dislike(airline: str, session: str | None = Cookie(None)):
     if not airline.isalnum() or len(airline) > 3:
         raise HTTPException(400, "airline code expected")
-    return {"disliked_airlines": dislike_airline(store, airline)}
+    return {"disliked_airlines": dislike_airline(store, airline, uid(session))}
 
 
 @app.get("/health")
