@@ -82,5 +82,34 @@ def expand(codes: list[str], exclude: set[str] | None = None) -> list[str]:
     return result
 
 
+# Metro/city codes some sources return instead of an airport, and airports of cities above
+CITY_ALIASES = {"ROM": "FCO", "CIA": "FCO", "MIL": "MXP", "LIN": "MXP", "BUH": "OTP", "SAW": "IST", "ISL": "IST",
+                "BER": "BER", "TXL": "BER", "CDG": "PAR", "ORY": "PAR", "BVA": "PAR", "LHR": "LON", "LGW": "LON",
+                "LTN": "LON", "STN": "LON", "JFK": "NYC", "EWR": "NYC", "LGA": "NYC", "DMK": "BKK", "BKK": "BKK",
+                "SEZ": "SEY", "PMI": "PMI", "STO": "STO"}
+EXTRA_HE = {"PMI": "מיורקה", "CTA": "קטניה", "PMO": "פלרמו", "VCE": "ונציה", "BLQ": "בולוניה", "FLR": "פירנצה",
+            "NCE": "ניס", "MRS": "מרסיי", "LYS": "ליון", "BRU": "בריסל", "CPH": "קופנהגן", "STO": "שטוקהולם",
+            "ARN": "שטוקהולם", "OSL": "אוסלו", "HEL": "הלסינקי", "RIX": "ריגה", "VNO": "וילנה", "TLL": "טאלין",
+            "BEG": "בלגרד", "ZAG": "זאגרב", "SPU": "ספליט", "DBV": "דוברובניק", "TIA": "טירנה", "TGD": "פודגוריצה",
+            "SKP": "סקופיה", "VAR": "ורנה", "BOJ": "בורגס", "CLJ": "קלוז'", "KUT": "קוטאיסי", "BUS": "בטומי",
+            "EVN": "ירוואן", "GYD": "באקו", "AYT": "אנטליה", "DLM": "דלמן", "BJV": "בודרום", "ADB": "איזמיר",
+            "CFU": "קורפו", "JMK": "מיקונוס", "JTR": "סנטוריני", "KGS": "קוס", "CHQ": "חאניה", "ZTH": "זקינתוס",
+            "JNX": "נקסוס", "PAS": "פארוס", "MJT": "לסבוס", "LXS": "למנוס", "JIK": "איקריה", "LRS": "לרוס",
+            "AGP": "מלגה", "ALC": "אליקנטה", "VLC": "ולנסיה", "SVQ": "סביליה", "OPO": "פורטו", "FAO": "פארו",
+            "MLA": "מלטה", "GVA": "ז'נבה", "ZRH": "ציריך", "BSL": "באזל", "FRA": "פרנקפורט", "DUS": "דיסלדורף",
+            "CGN": "קלן", "HAM": "המבורג", "DUB": "דבלין", "EDI": "אדינבורו", "MAN": "מנצ'סטר", "KTW": "קטוביצה",
+            "GDN": "גדנסק", "WRO": "ורוצלב", "BTS": "ברטיסלבה", "LJU": "לובליאנה", "SZG": "זלצבורג", "INN": "אינסברוק",
+            "TRN": "טורינו", "GOA": "גנואה", "BRI": "בארי", "OLB": "אולביה", "CAG": "קליארי", "MLE": "מלדיביים",
+            "SSH": "שארם א-שייח", "HRG": "חורגדה", "AMM": "עמאן", "AQJ": "עקבה", "RMF": "מרסה עלם", "CMN": "קזבלנקה",
+            "RAK": "מרקש", "DOH": "דוחה", "BAH": "בחריין", "HKG": "הונג קונג", "SIN": "סינגפור", "NRT": "טוקיו",
+            "HND": "טוקיו", "ICN": "סיאול", "BOM": "מומבאי", "GOI": "גואה", "KTM": "קטמנדו", "CMB": "קולומבו",
+            "HAN": "האנוי", "SGN": "הו צ'י מין", "USM": "קוסמוי", "CNX": "צ'יאנג מאי", "MNL": "מנילה", "DPS": "באלי"}
+
+
 def name_he(code: str) -> str:
-    return AIRPORTS.get(code, {}).get("he", code)
+    if code in AIRPORTS:
+        return AIRPORTS[code]["he"]
+    alias = CITY_ALIASES.get(code)
+    if alias in AIRPORTS:
+        return AIRPORTS[alias]["he"]
+    return EXTRA_HE.get(code) or EXTRA_HE.get(alias or "", code)
