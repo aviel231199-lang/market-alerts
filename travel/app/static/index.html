@@ -427,6 +427,12 @@
       <!-- Context Panel: Advanced Search -->
       <div class="context-panel" id="panel-advanced">
         <div class="panel-title">חיפוש מתקדם</div>
+        <div class="panel-sub">מאיפה?</div>
+        <div class="panel-row">
+          <button type="button" class="filter-pill is-selected" data-origin="TLV">נתב״ג (תל אביב)</button>
+          <button type="button" class="filter-pill" data-origin="HFA">חיפה</button>
+          <button type="button" class="filter-pill" data-origin="TLV,HFA">משניהם</button>
+        </div>
         <div class="panel-sub">לאן? (אפשר לבחור כמה יעדים)</div>
         <div class="panel-row" id="regionChips"></div>
         <div class="panel-sub">או עיר מסוימת</div>
@@ -649,6 +655,7 @@
         onPick && onPick(btn);
       }));
     }
+    single("[data-origin]", () => {});
     single("[data-days]", btn => { dealDays = +btn.dataset.days; deals(); });
     single("[data-stops]"); single("[data-sort]");
     document.querySelectorAll("[data-toggle]").forEach(b => b.addEventListener("click", () => b.classList.toggle("is-selected")));
@@ -659,7 +666,7 @@
     function renderChips() {
       const mk = (code, label) => `<button type="button" class="filter-pill ${selected.has(code) ? "is-selected" : ""}" data-c="${code}">${esc(label)}</button>`;
       $("#regionChips").innerHTML = Object.entries(META.regions).map(([k, v]) => mk(k, v)).join("");
-      $("#airportChips").innerHTML = Object.entries(META.airports).filter(([k]) => k !== "TLV").map(([k, v]) => mk(k, v)).join("");
+      $("#airportChips").innerHTML = Object.entries(META.airports).filter(([k]) => k !== "TLV" && k !== "HFA").map(([k, v]) => mk(k, v)).join("");
       document.querySelectorAll("[data-c]").forEach(c => c.onclick = () => {
         const k = c.dataset.c;
         if (k === "anywhere") selected = new Set(["anywhere"]);
@@ -807,7 +814,8 @@
 
     function describe(q) {
       const d = q.destination.map(x => META.regions[x] || ap(x)).join(", ");
-      return `הבנתי: ${d} · יציאה בין ${q.date_from} ל־${q.date_to}` + (q.nights_min ? ` · ${q.nights_min}–${q.nights_max} לילות` : " · כיוון אחד")
+      const from = q.origin && q.origin.join() !== "TLV" ? `מ${q.origin.map(ap).join(" / ")} ל` : "";
+      return `הבנתי: ${from}${d} · יציאה בין ${q.date_from} ל־${q.date_to}` + (q.nights_min ? ` · ${q.nights_min}–${q.nights_max} לילות` : " · כיוון אחד")
         + (q.max_price ? ` · עד ${fmt(q.max_price)} ₪` : "") + (q.adults > 1 ? ` · ${q.adults} נוסעים` : "") + (q.weekends_only ? ' · סופ"ש' : "");
     }
 
@@ -832,7 +840,7 @@
 
     function advQuery() {
       const ow = isOn("oneWay");
-      return { destination: [...selected], date_from: $("#dFrom").value, date_to: $("#dTo").value,
+      return { origin: document.querySelector("[data-origin].is-selected").dataset.origin.split(","), destination: [...selected], date_from: $("#dFrom").value, date_to: $("#dTo").value,
         nights_min: ow ? null : +$("#nMin").value, nights_max: ow ? null : +$("#nMax").value,
         max_price: +$("#maxPrice").value || null, adults: +$("#adults").value || 1,
         max_stops: +document.querySelector("[data-stops].is-selected").dataset.stops,

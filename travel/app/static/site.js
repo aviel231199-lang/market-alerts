@@ -280,7 +280,7 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
   // IATA code -> [name, official site]. Unknown codes fall back to a web search for the official site.
   const AIRLINES = {
-    LY: ["אל על", "https://www.elal.com/he-il/"], IZ: ["ארקיע", "https://www.arkia.co.il/"], "6H": ["ישראייר", "https://www.israir.co.il/"],
+    LY: ["אל על", "https://www.elal.com/he-il/"], E2: ["אייר חיפה", "https://airhaifa.com/"], IZ: ["ארקיע", "https://www.arkia.co.il/"], "6H": ["ישראייר", "https://www.israir.co.il/"],
     W6: ["וויז אייר", "https://wizzair.com/he-il"], W4: ["וויז אייר", "https://wizzair.com/he-il"], W9: ["וויז אייר", "https://wizzair.com/he-il"], "5W": ["וויז אייר", "https://wizzair.com/he-il"],
     FR: ["ריינאייר", "https://www.ryanair.com/"], RK: ["ריינאייר", "https://www.ryanair.com/"], U2: ["איזיג'ט", "https://www.easyjet.com/"], EC: ["איזיג'ט", "https://www.easyjet.com/"], DS: ["איזיג'ט", "https://www.easyjet.com/"],
     A3: ["אגיאן", "https://www.aegeanair.com/"], OA: ["אולימפיק", "https://www.aegeanair.com/"], TK: ["טורקיש איירליינס", "https://www.turkishairlines.com/"],

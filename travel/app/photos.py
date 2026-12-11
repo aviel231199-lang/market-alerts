@@ -1,5 +1,7 @@
 """Destination photos from Wikipedia, fetched by our server and cached, so the visitor's browser
 only talks to our site (Wikimedia asks automated clients for a User-Agent and limits thumbnail sizes)."""
+import re
+
 import httpx
 
 from .airports import AIRPORTS
@@ -31,7 +33,7 @@ async def photo(code: str, name: str) -> tuple[bytes, str] | None:
                 if not src:
                     continue
                 # a bigger standard size first, then the size Wikipedia offered
-                for url in dict.fromkeys([src.replace("/320px-", "/960px-"), src]):
+                for url in dict.fromkeys([re.sub(r"/\d+px-", "/960px-", src), src]):
                     r = await c.get(url)
                     if r.status_code == 200 and r.headers.get("content-type", "").startswith("image/"):
                         out = (r.content, r.headers["content-type"])

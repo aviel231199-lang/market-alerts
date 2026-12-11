@@ -2,6 +2,7 @@
 
 AIRPORTS: dict[str, dict] = {
     "TLV": {"he": "תל אביב", "city": "Tel Aviv", "country": "IL", "lat": 32.0, "lon": 34.9, "cost": 1.0},
+    "HFA": {"he": "חיפה", "city": "Haifa", "country": "IL", "lat": 32.8, "lon": 35.0, "cost": 1.0},
     "ETM": {"he": "אילת (רמון)", "city": "Eilat", "country": "IL", "lat": 29.7, "lon": 35.0, "cost": 0.9},
     "ATH": {"he": "אתונה", "city": "Athens", "country": "GR", "lat": 37.9, "lon": 23.9, "cost": 0.8},
     "SKG": {"he": "סלוניקי", "city": "Thessaloniki", "country": "GR", "lat": 40.5, "lon": 22.9, "cost": 0.7},
@@ -64,12 +65,15 @@ REGION_HE = {
 HUBS = ["ATH", "LCA", "BUD", "IST", "WAW", "SOF", "OTP", "BGY", "VIE", "DXB", "AUH", "FCO"]
 
 
+HOME = {"TLV", "HFA"}  # where trips start from, never an "anywhere" destination
+
+
 def expand(codes: list[str], exclude: set[str] | None = None) -> list[str]:
     out: list[str] = []
     for c in codes:
         key = c.strip().lower()
         if key == "anywhere":
-            out.extend(AIRPORTS)
+            out.extend(a for a in AIRPORTS if a not in HOME)
         elif key in REGIONS:
             out.extend(REGIONS[key])
         elif c.upper() in AIRPORTS:
