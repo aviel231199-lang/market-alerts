@@ -896,7 +896,15 @@
       catch (e) { fail(e); }
     }
 
+    function bookingUrl(place, t, adults) {
+      const ci = String(t.outbound.segments.at(-1).arrive).slice(0, 10);
+      const co = t.inbound ? String(t.inbound.segments[0].depart).slice(0, 10) : "";
+      const q = new URLSearchParams({ss: place, checkin: ci, group_adults: adults, no_rooms: 1, lang: "he"});
+      if (co) q.set("checkout", co);
+      return "https://www.booking.com/searchresults.html?" + q;
+    }
     async function packages(i) {
+      const t = LAST[i];
       const box = $("#pkgs-" + i); box.innerHTML = `<div class="pkg">בונים חבילות…</div>`;
       const tripAdults = LASTQ?.adults || 1;
       try {
@@ -907,7 +915,8 @@
           <div>${p.hotel.estimate ? "בערך " : ""}${fmt(p.hotel.price_per_night)} ₪ ללילה · ${p.nights} לילות · ${fmt(p.per_person)} ₪ לאדם</div>
           ${p.hotel.estimate ? `<div class="pkg-note">מחיר משוער לפי רמת המלון. בקישור למטה מוצאים מלונות אמיתיים.</div>` : ""}
           ${Object.keys(p.extras).length ? `<div>${Object.entries(p.extras).map(([k, v]) => `${esc(k)}: ${fmt(v)} ₪`).join(" · ")}</div>` : ""}
-          <a href="${esc(p.hotel.link)}" target="_blank" rel="noopener">${p.hotel.estimate ? "מלונות ברמה הזו ב-Booking" : "לפרטי המלון"}</a>
+          ${p.hotel.estimate ? `<a href="${esc(p.hotel.link)}" target="_blank" rel="noopener">מלונות ברמה הזו ב-Booking</a>`
+            : `<a href="${esc(bookingUrl(p.hotel.name + ", " + (t.destination_name || ""), t, Math.max(2, tripAdults)))}" target="_blank" rel="noopener">להזמנה ב-Booking</a> · <a href="${esc(p.hotel.link)}" target="_blank" rel="noopener">פרטי המלון</a>`}
         </div>`).join("");
       } catch (e) { box.innerHTML = `<div class="pkg">לא הצלחנו לבנות חבילה כרגע</div>`; }
     }
