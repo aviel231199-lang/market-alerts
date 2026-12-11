@@ -136,6 +136,8 @@ window.I18N_DICT = {
   "לא נמצאו תוצאות. נסו להרחיב את החיפוש: יותר תאריכים, יותר יעדים או תקציב גבוה יותר.": ["No results. Try a wider search: more dates, more destinations or a higher budget.", "Ничего не найдено. Расширьте поиск: больше дат, направлений или выше бюджет."],
   "חזרה לדילים החמים": ["Back to hot deals", "Назад к горящим предложениям"],
   "התריעו לי כשהמחיר יורד": ["Alert me when the price drops", "Сообщить, когда цена снизится"],
+  "קונקשן בין חברות שונות: ייתכן שאלו כרטיסים נפרדים (עם ההגנה של Kiwi.com)": ["Connection between different airlines: these may be separate tickets (with Kiwi.com's guarantee)", "Пересадка между разными авиакомпаниями: это могут быть отдельные билеты (с гарантией Kiwi.com)"],
+  "כרטיסים נפרדים: אם הטיסה הראשונה מתעכבת, הטיסה השנייה לא מוגנת": ["Separate tickets: if the first flight is late, the second one isn't protected", "Отдельные билеты: если первый рейс задержится, второй не защищён"],
   "המחיר כולל רק תיק קטן מתחת למושב": ["The price includes only a small under-seat bag", "Цена включает только небольшую сумку под сиденье"],
   "· מחיר חי": ["· live price", "· актуальная цена"],
   "מחיר חי": ["live price", "актуальная цена"],
@@ -281,6 +283,8 @@ window.I18N_DICT = {
 
 /* Strings with numbers or names inside: [regex, [English, Russian]]. $1, $2… are translated too. */
 window.I18N_PATTERNS = [
+  [/^עצירה ארוכה — אפשר לצאת לסיור ב(.+)$/, ["Long layover: time for a walk around $1", "Долгая пересадка: можно погулять по городу $1"]],
+  [/^זמן החלפה ב(.+): (\d+) ש' (\d+) ד' — צריך לאסוף מזוודה ולעבור ביקורת מחדש$/, ["Connection time in $1: $2 h $3 min. You need to collect your bags and go through security again", "Время пересадки в $1: $2 ч $3 мин. Нужно забрать багаж и снова пройти досмотр"]],
   [/^(\d+) תוצאות נמצאו$/, ["$1 results found", "Найдено результатов: $1"]],
   [/^בעוד (\d+) ימים$/, ["in $1 days", "через $1 дн."]],
   [/^(\d+)% מתחת למחיר הרגיל$/, ["$1% below the usual price", "на $1% ниже обычной цены"]],
