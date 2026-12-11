@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import ai, lastminute, llm, telegram_bot
+from . import ai, lastminute, llm, photos, telegram_bot
 from .airports import AIRPORTS, REGION_HE, REGIONS, name_he
 from .alerts import check_alert, format_trip
 from .config import settings
@@ -228,6 +228,14 @@ async def manifest():
 @app.get("/sw.js")
 async def service_worker():
     return FileResponse(STATIC / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/photo")
+async def api_photo(code: str = "", name: str = ""):
+    got = await photos.photo(code.upper()[:3], name[:60])
+    if not got:
+        return Response(status_code=404, headers={"Cache-Control": "public, max-age=86400"})
+    return Response(got[0], media_type=got[1], headers={"Cache-Control": "public, max-age=2592000"})
 
 
 @app.get("/privacy")

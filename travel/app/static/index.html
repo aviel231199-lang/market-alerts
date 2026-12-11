@@ -717,7 +717,7 @@
       const warns = [...new Set(its.flatMap(x => x.warnings || []))];
       const airlines = [...new Set(its.flatMap(x => x.segments.map(s => s.airline)))].map(c => window.airlineName ? airlineName(c) : c).join(", ");
       return `<article class="flight-card" id="trip-${i}">
-        <div class="dest-img" data-place="${esc(tr.destination_name || ap(tr.destination))}" aria-hidden="true"></div>
+        <div class="dest-img" data-code="${esc(tr.destination)}" data-place="${esc(tr.destination_name || ap(tr.destination))}" aria-hidden="true"></div>
         <div class="card-top">
           <div>
             <h2 class="destination-name">${esc(tr.destination_name || ap(tr.destination))}</h2>
@@ -769,26 +769,11 @@
       } catch (e) { /* the results already on screen stay as they are */ }
     }
 
-    /* Destination photos from Wikipedia (free, no key), cached in the browser */
-    const PHOTO = JSON.parse(localStorage.getItem("destPhotos") || "{}");
-    async function photoFor(place) {
-      const name = place.replace(/\s*\(.*\)\s*/, "").trim();
-      if (name in PHOTO) return PHOTO[name];
-      let url = "";
-      try {
-        const r = await fetch(`https://he.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(name)}`);
-        const src = r.ok ? (await r.json()).thumbnail?.source || "" : "";
-        if (src && !/\.svg/i.test(src)) url = src.replace(/\/\d+px-/, "/640px-");
-      } catch { return ""; }  // offline: try again next time
-      PHOTO[name] = url;
-      try { localStorage.setItem("destPhotos", JSON.stringify(PHOTO)); } catch {}
-      return url;
-    }
+    /* Destination photos (Wikipedia, through our server) */
     function paintPhotos() {
-      document.querySelectorAll(".dest-img:not([data-done])").forEach(async el => {
+      document.querySelectorAll(".dest-img:not([data-done])").forEach(el => {
         el.dataset.done = "1";
-        const url = await photoFor(el.dataset.place);
-        if (!url) { el.remove(); return; }
+        const url = `/api/photo?code=${encodeURIComponent(el.dataset.code || "")}&name=${encodeURIComponent(el.dataset.place)}`;
         const img = new Image();
         img.onload = () => { el.style.backgroundImage = `url("${url}")`; el.classList.add("is-on"); };
         img.onerror = () => el.remove();
