@@ -331,14 +331,14 @@
 
   /* ---- eSIM for the trip: the owner's iSIM referral code ---- */
   const ESIM = {
-    app: "iSIM", code: "AVIEL44116",
-    ios: "https://apps.apple.com/app/id6745793185",
-    android: "https://play.google.com/store/search?q=iSIM%20eSIM&c=apps",
+    app: "MobiMatter", code: "AVIEL44116",
+    ios: "https://apps.apple.com/app/id1478409175",
+    android: "https://play.google.com/store/search?q=MobiMatter&c=apps",
   };
   window.esimCard = () => {
     const android = /android/i.test(navigator.userAgent);
     return `<div class="esim-card">
-      <div class="esim-head"><span aria-hidden="true">📶</span><div><b>אינטרנט בחו״ל עם ${ESIM.app}</b><small>כרטיס eSIM דיגיטלי, בלי לחפש סים בשדה</small></div></div>
+      <div class="esim-head"><span aria-hidden="true">📶</span><div><b>אינטרנט בחו״ל עם ${ESIM.app}</b><small>כרטיס eSIM דיגיטלי, בלי לחפש סים בשדה. מזינים את הקוד בקנייה הראשונה (Reward Options → Referral Bonus) ומקבלים החזר של עד 5$</small></div></div>
       <div class="esim-code"><span>קוד הזמנה בהרשמה (קוד אישי של מפתח האתר):</span><code>${ESIM.code}</code><button type="button" class="esim-copy">העתק</button></div>
       <a class="esim-get" href="${android ? ESIM.android : ESIM.ios}" target="_blank" rel="noopener">להורדת האפליקציה</a></div>`;
   };
