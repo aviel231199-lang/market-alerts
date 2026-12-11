@@ -10,7 +10,7 @@ from .config import settings
 
 log = logging.getLogger(__name__)
 BOT = {"username": None}
-COMMANDS = [("deals", "הדילים הכי זולים עכשיו"), ("search", "חיפוש בטקסט חופשי"), ("watch", "התראה כשהמחיר יורד"),
+COMMANDS = [("deals", "הדילים הכי זולים עכשיו"), ("lastminute", "טיסות רגע אחרון"), ("search", "חיפוש בטקסט חופשי"), ("watch", "התראה כשהמחיר יורד"),
             ("alerts", "ההתראות שלי"), ("help", "עזרה")]
 
 

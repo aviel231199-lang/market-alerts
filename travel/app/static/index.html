@@ -217,7 +217,7 @@
     .flight-dates { font-size: 15px; color: var(--ink-muted); margin-top: 4px; }
     .price-block { text-align: left; flex-shrink: 0; }
     .price-amount { font-size: 28px; font-weight: 700; line-height: 1.1; color: var(--ink-primary); }
-    .tag-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .tag-row { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; }
     .stop-tag { display: inline-flex; align-items: center; padding: 5px 14px; border-radius: var(--radius-pill); font-size: 14px; font-weight: 500; }
     .stop-tag.is-direct { background: var(--accent-direct); color: #ffffff; }
     .stop-tag.is-stops { background: #ffffff; color: var(--ink-muted); }
@@ -386,6 +386,7 @@
       <div class="tabs-bar">
         <div class="tabs-list" role="tablist" aria-label="ניווט חיפוש">
           <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab="deals">דילים חמים</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="lastminute">⚡ רגע אחרון</button>
           <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="advanced">חיפוש מתקדם</button>
           <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="hotels">מלונות וצימרים</button>
           <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="alerts">התראות</button>
@@ -404,6 +405,19 @@
           <button type="button" class="filter-pill" id="dealWeekend">סופ"ש בלבד</button>
           <input type="number" class="light-input is-short" id="dealMax" placeholder="עד ₪" aria-label="מחיר מקסימלי">
         </div>
+      </div>
+
+      <!-- Context Panel: Last minute -->
+      <div class="context-panel" id="panel-lastminute">
+        <div class="panel-title">⚡ טיסות רגע אחרון</div>
+        <p class="panel-note">כשטיסה לא מתמלאת, המחיר שלה יורד בימים שלפני ההמראה. כאן רואים את הטיסות שממריאות בקרוב, ומסומן כמה כל אחת זולה מהמחיר הרגיל לאותו יעד.</p>
+        <div class="panel-row">
+          <button type="button" class="filter-pill" data-lm-days="4">ב-4 הימים הקרובים</button>
+          <button type="button" class="filter-pill" data-lm-days="7">השבוע</button>
+          <button type="button" class="filter-pill is-selected" data-lm-days="14">שבועיים</button>
+          <input type="number" class="light-input is-short" id="lmMax" placeholder="עד ₪" aria-label="מחיר מקסימלי">
+        </div>
+        <div class="panel-actions" id="lmTgBox" hidden><a class="btn-book" id="lmTg" style="flex:0;white-space:nowrap;text-decoration:none" target="_blank" rel="noopener">🔔 התראה בטלגרם על כל ירידת מחיר גדולה</a></div>
       </div>
 
       <!-- Context Panel: Advanced Search -->
@@ -521,7 +535,7 @@
 
   <script>
     const $ = s => document.querySelector(s);
-    let REQ = 0, META = {}, LAST = [], LASTQ = {adults: 1}, selected = new Set(["anywhere"]), dealDays = 60;
+    let REQ = 0, META = {}, LAST = [], LASTQ = {adults: 1}, selected = new Set(["anywhere"]), dealDays = 60, lmDays = 14, USUAL = {};
     const fmt = n => Math.round(n).toLocaleString("he-IL");
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
     const ap = c => META.airports?.[c] || c;
@@ -546,14 +560,14 @@
 
     /* Tabs */
     const tabs = document.querySelectorAll(".tab-btn");
-    const panels = {deals: $("#panel-deals"), advanced: $("#panel-advanced"), hotels: $("#panel-hotels"), alerts: $("#panel-alerts"), prefs: $("#panel-prefs")};
+    const panels = {deals: $("#panel-deals"), lastminute: $("#panel-lastminute"), advanced: $("#panel-advanced"), hotels: $("#panel-hotels"), alerts: $("#panel-alerts"), prefs: $("#panel-prefs")};
     function activateTab(name) {
       tabs.forEach(b => { const on = b.dataset.tab === name; b.classList.toggle("is-active", on); b.setAttribute("aria-selected", String(on)); });
       Object.entries(panels).forEach(([k, el]) => el.classList.toggle("is-open", k === name));
       if (name === "alerts") loadAlerts();
       if (name === "prefs") loadPrefs();
     }
-    tabs.forEach(b => b.addEventListener("click", () => { activateTab(b.dataset.tab); if (b.dataset.tab === "deals") deals(); }));
+    tabs.forEach(b => b.addEventListener("click", () => { activateTab(b.dataset.tab); if (b.dataset.tab === "deals") deals(); if (b.dataset.tab === "lastminute") lastMinute(); }));
     async function linkTelegram() {
       if (!window.AUTH?.user) { showToast("קודם יוצרים חשבון, ואז מחברים את הטלגרם"); return openLogin(true); }
       try { const r = await api("/api/auth/telegram-link", {}); location.href = r.url; }
@@ -687,6 +701,13 @@
 
     const SRC = {google_flights: "Google Flights · מחיר חי", kiwi: "Kiwi.com · מחיר חי"};
     const SRC_NAMES = {travelpayouts: "Aviasales", kiwi: "Kiwi.com", demo: "נתוני הדגמה"};
+    function dropTag(tr) {
+      const u = USUAL[tr.destination];
+      const pct = u && tr.total_price < u ? Math.round((u - tr.total_price) / u * 100) : 0;
+      const daysTo = Math.round((day(tr.outbound.segments[0].depart) - day(new Date().toISOString())) / 864e5);
+      const when = Object.keys(USUAL).length ? `<span class="soon-tag">${daysTo <= 0 ? "היום" : daysTo === 1 ? "מחר" : `בעוד ${daysTo} ימים`}</span>` : "";
+      return when + (pct >= 10 ? `<span class="drop-tag" title="המחיר הרגיל ליעד: ${fmt(u)} ₪">⬇ ${pct}% מתחת למחיר הרגיל</span>` : "");
+    }
     function tripHtml(tr, i) {
       const its = [tr.outbound, tr.inbound].filter(Boolean);
       const warns = [...new Set(its.flatMap(x => x.warnings || []))];
@@ -700,7 +721,7 @@
           <div class="price-block"><div class="price-amount">${fmt(tr.total_price)} ₪</div></div>
         </div>
         <div class="tag-row">
-          ${stopTag(tr)}
+          ${dropTag(tr)}${stopTag(tr)}
           <span class="airline-label">${SRC[tr.outbound.provider] ? `<span class="src-tag">${SRC[tr.outbound.provider]}</span> ` : ""}${esc(airlines)} · ${tr.inbound ? "הלוך ושוב" : "כיוון אחד"}</span>
         </div>
         <div class="legs-list">${legRow(tr.outbound, "הלוך")}${legRow(tr.inbound, "חזור")}</div>
@@ -759,6 +780,7 @@
     }
 
     function loading(msg) {
+      USUAL = {};
       $("#recBox").innerHTML = "";
       $("#results").innerHTML = `<div class="empty-state">${msg || "מחפשים בשבילך את הדילים הכי טובים…"}</div>`;
       $("#resultsCount").textContent = "";
@@ -815,6 +837,23 @@
       $("#panel-deals").scrollIntoView({behavior: "smooth", block: "start"});
     }
 
+    async function lastMinute() {
+      loading("מחפשים טיסות שממריאות בקרוב…");
+      const p = new URLSearchParams({days: lmDays});
+      if ($("#lmMax").value) p.set("max_price", $("#lmMax").value);
+      const my = ++REQ;
+      try {
+        const r = await api("/api/lastminute?" + p); if (my !== REQ) return;
+        LASTQ = {adults: 1}; USUAL = r.usual || {};
+        render(r.trips, "", ""); addKiwi(r, my, true);
+      } catch (e) { fail(e); }
+    }
+    document.querySelectorAll("[data-lm-days]").forEach(b => b.addEventListener("click", () => {
+      document.querySelectorAll("[data-lm-days]").forEach(x => x.classList.toggle("is-selected", x === b));
+      lmDays = +b.dataset.lmDays; lastMinute();
+    }));
+    $("#lmMax").addEventListener("change", lastMinute);
+
     async function deals() {
       loading("מחפשים את היעדים הכי זולים…");
       const p = new URLSearchParams({days: dealDays, weekends: $("#dealWeekend").classList.contains("is-selected")});
@@ -870,7 +909,9 @@
       const bot = META.telegram_bot, u = window.AUTH?.user;
       $("#tgLink").hidden = !bot;
       $("#chatId").hidden = !!bot;   // with the bot, linking replaces typing a chat id
+      $("#lmTgBox").hidden = !bot;
       if (!bot) return;
+      $("#lmTg").href = `https://t.me/${bot}?start=lm`;
       $("#tgLinkText").textContent = u?.telegram_chat_id ? "✅ הטלגרם שלך מחובר. ההתראות יגיעו ישר לשם, ואפשר גם לכתוב לבוט כמו לסוכן."
         : "חברו את הטלגרם שלכם בלחיצה אחת, וההתראות יגיעו ישר לטלפון. אפשר גם לכתוב לבוט כמו לסוכן.";
       $("#tgLinkBtn").textContent = u?.telegram_chat_id ? "לפתוח את הבוט" : "📲 חיבור לטלגרם";
@@ -914,9 +955,10 @@
       d.setDate(d.getDate() + 30); $("#dTo").value = d.toISOString().slice(0, 10);
       renderChips(); paintTelegram();
       $("#status").textContent = `מנועי חיפוש: ${META.provider.split("+").map(p => SRC_NAMES[p] || p).concat(META.google_flights ? ["Google Flights"] : []).join(", ")} · עוזר AI: ${META.ai ? "פעיל" : "בסיסי"} · טלגרם: ${META.telegram ? "מחובר" : "לא מחובר"}`;
-      const tabFromHash = {"#alerts": "alerts", "#hotels": "hotels", "#flights": "advanced"}[location.hash];
+      const tabFromHash = {"#alerts": "alerts", "#hotels": "hotels", "#flights": "advanced", "#lastminute": "lastminute"}[location.hash];
       if (tabFromHash) { activateTab(tabFromHash); panels[tabFromHash].scrollIntoView({block: "center"}); }
-      if (REQ === 0) deals();
+      if (tabFromHash === "lastminute") lastMinute();
+      else if (REQ === 0) deals();
     })();
   </script>
 </body>

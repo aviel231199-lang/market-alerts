@@ -245,3 +245,8 @@ html, body { overflow-x: clip; }
 .esim-get{background:#3f51e0;color:#fff;justify-self:start}
 .esim-hint{margin:0;font-size:13px;color:#1f7a3d;background:#eafbef;border-radius:10px;padding:8px 10px}
 .esim-note{color:#7a8294;font-size:11px}
+
+/* Last-minute tags */
+.drop-tag,.soon-tag{display:inline-flex;align-items:center;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.drop-tag{background:#e8f8ee;color:#137a3a}
+.soon-tag{background:#fff3e0;color:#b25a00}

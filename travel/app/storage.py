@@ -217,6 +217,14 @@ class Store:
                 out[k] = json.loads(r["v"])
         return out
 
+    # ---- site-wide values (keys with "sys:" never mix with guest preferences)
+    def kv_get(self, k: str, default=None):
+        r = self.db.execute("SELECT v FROM prefs WHERE k=?", (f"sys:{k}",)).fetchone()
+        return json.loads(r["v"]) if r else default
+
+    def kv_set(self, k: str, v) -> None:
+        self.set_pref(f"sys:{k}", v)
+
     def set_pref(self, k: str, v, user_id: int | None = None) -> None:
         key = f"u{user_id}:{k}" if user_id else k
         self.db.execute("INSERT INTO prefs(k, v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (key, json.dumps(v)))

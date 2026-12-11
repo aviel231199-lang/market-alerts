@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import ai, llm, telegram_bot
+from . import ai, lastminute, llm, telegram_bot
 from .airports import AIRPORTS, REGION_HE, REGIONS, name_he
 from .alerts import check_alert, format_trip
 from .config import settings
@@ -86,6 +86,10 @@ async def run_alerts() -> list[dict]:
 async def _alert_loop():
     while True:
         await run_alerts()
+        try:
+            await push_lastminute()
+        except Exception as e:
+            log.warning("last-minute push failed: %s", e)
         await asyncio.sleep(settings.alert_interval_min * 60)
 
 
@@ -94,6 +98,7 @@ HELP = ("אני סוכן החופשות שלך 🌍 פשוט כתבו לי כמ�
         "• \"מה כדאי לדעת על כבודה בלואו קוסט?\"\n\n"
         "פקודות:\n"
         "/deals — הדילים הכי זולים מתל אביב ב-60 הימים הקרובים\n"
+        "/lastminute — טיסות רגע אחרון בשבועיים הקרובים | /lastminute on — התראה על כל ירידת מחיר גדולה\n"
         "/watch <טקסט חופשי> — אעקוב ואשלח התראה כשהמחיר יורד\n"
         "/alerts — ההתראות שלך | /stop <מספר> — ביטול התראה")
 LINK_CODES: dict[str, tuple[int, float]] = {}   # one-time codes that link a Telegram chat to a site account
@@ -109,6 +114,21 @@ def _site_button() -> list[tuple[str, str]]:
 async def bot_handler(chat_id: str, text: str):
     cmd, _, arg = text.strip().partition(" ")
     cmd = cmd.split("@")[0].lower()
+    if cmd == "/lastminute" or (cmd == "/start" and arg.strip() == "lm"):
+        subs = store.kv_get("lm_subs", [])
+        if arg.strip() in ("on", "lm"):
+            if chat_id not in subs:
+                store.kv_set("lm_subs", subs + [chat_id])
+            return ("✅ נרשמת לדילים של רגע אחרון! כשמחיר טיסה בשבועיים הקרובים יורד "
+                    f"ב-{lastminute.DROP_ALERT_PCT}% ומעלה מהמחיר הרגיל, אשלח לך הודעה.\nלביטול: /lastminute off")
+        if arg.strip() == "off":
+            store.kv_set("lm_subs", [c for c in subs if c != chat_id])
+            return "🔕 ביטלתי את ההתראות של רגע אחרון."
+        items = await lastminute_lines(5)
+        if not items:
+            return "לא מצאתי עכשיו טיסות רגע אחרון. נסו שוב מאוחר יותר."
+        tail = "" if chat_id in subs else "\n\n🔔 רוצים הודעה על כל ירידת מחיר גדולה? כתבו /lastminute on"
+        return "⚡ רגע אחרון: הטיסות הכי זולות בשבועיים הקרובים\n\n" + lastminute_text(items) + tail
     if cmd == "/start" and arg:
         uid, exp = LINK_CODES.pop(arg.strip(), (None, 0))
         if uid and exp > time.time():
@@ -361,11 +381,11 @@ def deals_query(days: int, max_price: float | None, weekends: bool = False) -> S
                        nights_max=3 if weekends else 6, weekends_only=weekends, max_price=max_price, sort="cheapest", limit=60)
 
 
-def one_per_destination(trips: list[Trip]) -> list[Trip]:
+def one_per_destination(trips: list[Trip], cap: int = 20) -> list[Trip]:
     best: dict[str, Trip] = {}
     for t in trips:  # already sorted cheapest first
         best.setdefault(t.destination, t)
-    return list(best.values())[:20]
+    return list(best.values())[:cap]
 
 
 async def deals_trips(days: int, max_price: float | None, weekends: bool = False) -> list[Trip]:
@@ -376,6 +396,39 @@ async def deals_trips(days: int, max_price: float | None, weekends: bool = False
 async def api_deals(days: int = 60, max_price: float | None = None, weekends: bool = False):
     q = deals_query(min(days, 120), max_price, weekends)
     return {"trips": one_per_destination(await search(provider, q, prefs())), "query": q, "kiwi": kiwi_calls(q)}
+
+
+@app.get("/api/lastminute")
+async def api_lastminute(days: int = 14, max_price: float | None = None):
+    q, trips, usual = await lastminute.last_minute(provider, prefs(), min(max(days, 2), 21), max_price)
+    return {"trips": one_per_destination(trips), "usual": usual, "query": q, "kiwi": kiwi_calls(q)}
+
+
+async def lastminute_lines(limit: int = 5, only_drops: bool = False) -> list[tuple[Trip, int]]:
+    _, trips, usual = await lastminute.last_minute(provider, prefs(), 14)
+    out = [(t, lastminute.drop_pct(t, usual)) for t in one_per_destination(trips, 40)]
+    if only_drops:
+        out = sorted((x for x in out if x[1] >= lastminute.DROP_ALERT_PCT), key=lambda x: -x[1])
+    return out[:limit]
+
+
+def lastminute_text(items: list[tuple[Trip, int]]) -> str:
+    return "\n\n".join((f"⬇️ {d}% מתחת למחיר הרגיל\n" if d >= 10 else "") + format_trip(t) for t, d in items)
+
+
+async def push_lastminute() -> int:
+    """Send new big last-minute drops to the Telegram chats that asked for them."""
+    subs = store.kv_get("lm_subs", [])
+    if not subs or not settings.telegram_bot_token:
+        return 0
+    sent = store.kv_get("lm_sent", [])
+    new = [(t, d) for t, d in await lastminute_lines(10, only_drops=True) if lastminute.key(t) not in sent][:3]
+    if not new:
+        return 0
+    for chat in subs:
+        await telegram_bot.send(chat, "⚡ דיל רגע אחרון!\n\n" + lastminute_text(new))
+    store.kv_set("lm_sent", (sent + [lastminute.key(t) for t, _ in new])[-300:])
+    return len(new)
 
 
 class KiwiMerge(BaseModel):
