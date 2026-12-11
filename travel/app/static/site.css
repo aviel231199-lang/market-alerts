@@ -231,3 +231,15 @@ html, body { overflow-x: clip; }
 .tg-link[hidden] { display: none; }
 .tg-link span { flex: 1; min-width: 200px; }
 .src-tag { display: inline-block; background: #e8f0fe; color: #1a56c4; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; margin-left: 4px; }
+
+/* eSIM referral card */
+.esim-card{margin:14px 0;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#eef4ff,#f6f0ff);border:1px solid #d9e3ff;display:grid;gap:10px}
+.esim-head{display:flex;gap:10px;align-items:center}
+.esim-head>span{font-size:26px}
+.esim-head b{display:block;font-size:16px}
+.esim-head small{color:#5b6475;font-size:13px}
+.esim-code{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
+.esim-code code{font:700 16px/1 ui-monospace,monospace;letter-spacing:1px;background:#fff;border:1px dashed #6b7cff;border-radius:10px;padding:8px 12px;direction:ltr}
+.esim-copy,.esim-get{border:0;border-radius:999px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+.esim-copy{background:#fff;color:#3f51e0;border:1px solid #c9d2ff}
+.esim-get{background:#3f51e0;color:#fff;justify-self:start}

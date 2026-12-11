@@ -329,6 +329,27 @@
   const row = (title, sub, url, cls = "") => `<a class="book-opt ${cls}" href="${esc(url)}" target="_blank" rel="noopener">
       <span><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="book-go" aria-hidden="true">←</span></a>`;
 
+  /* ---- eSIM for the trip: the owner's iSIM referral code ---- */
+  const ESIM = {
+    app: "iSIM", code: "AVIEL44116",
+    ios: "https://apps.apple.com/app/id6745793185",
+    android: "https://play.google.com/store/search?q=iSIM%20eSIM&c=apps",
+  };
+  window.esimCard = () => {
+    const android = /android/i.test(navigator.userAgent);
+    return `<div class="esim-card">
+      <div class="esim-head"><span aria-hidden="true">📶</span><div><b>אינטרנט בחו״ל עם ${ESIM.app}</b><small>כרטיס eSIM דיגיטלי, בלי לחפש סים בשדה</small></div></div>
+      <div class="esim-code"><span>קוד הזמנה בהרשמה (קוד אישי של מפתח האתר):</span><code>${ESIM.code}</code><button type="button" class="esim-copy">העתק</button></div>
+      <a class="esim-get" href="${android ? ESIM.android : ESIM.ios}" target="_blank" rel="noopener">להורדת האפליקציה</a></div>`;
+  };
+  document.addEventListener("click", async e => {
+    const b = e.target.closest?.(".esim-copy"); if (!b) return;
+    try { await navigator.clipboard.writeText(ESIM.code); } catch { const r = document.createRange(); r.selectNode(b.previousElementSibling); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); }
+    b.textContent = "הועתק ✓"; setTimeout(() => (b.textContent = "העתק"), 1800);
+  });
+  const slot = document.getElementById("esimSlot");
+  if (slot) slot.innerHTML = window.esimCard();
+
   window.openBooking = t => {
     const its = [t.outbound, t.inbound].filter(Boolean);
     const codes = [...new Set(its.flatMap(x => x.segments.map(s => s.airline)).filter(Boolean))];
@@ -342,7 +363,8 @@
       ${found ? `<div class="book-group">המחיר שמצאנו</div>${row(host || "לאתר ההזמנה", "האתר שבו נמצא המחיר הזה", found, "is-best")}` : ""}
       ${codes.length ? `<div class="book-group">ישירות בחברת התעופה</div>${codes.map(c => { const a = airline(c); return row(a.name, "האתר הרשמי של החברה, בלי מתווכים", a.url); }).join("")}` : ""}
       ${selfT ? `<p class="book-note">⚠️ זה קונקשן עצמאי: צריך להזמין כל טיסה בנפרד, אצל כל חברה.</p>` : ""}
-      <div class="book-group">השוואה בכל מנועי החיפוש</div>${engines(t).map(e => row(...e)).join("")}`;
+      <div class="book-group">השוואה בכל מנועי החיפוש</div>${engines(t).map(e => row(...e)).join("")}
+      ${window.esimCard ? window.esimCard() : ""}`;
     modal.classList.add("is-open");
     modal.querySelector(".book-opt")?.focus();
   };
