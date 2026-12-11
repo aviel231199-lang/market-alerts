@@ -202,7 +202,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 def _asset_version() -> str:
     h = hashlib.sha1()
-    for name in ("site.js", "site.css", "i18n.js", "i18n-dict.js", "theme.css", "worldmap.js", "world.json", "bg.js"):
+    for name in ("site.js", "site.css", "i18n.js", "i18n-dict.js", "theme.css", "worldmap.js", "world.json", "bg.js", "img/earth-map.webp", "img/clouds.webp"):
         h.update((STATIC / name).read_bytes())
     return h.hexdigest()[:10]
 

@@ -19,7 +19,7 @@
   const WORLD = [["NYC", "LON"], ["LAX", "NRT"], ["GRU", "LIS"], ["JNB", "DXB"], ["SIN", "SYD"], ["HKG", "NRT"], ["YYZ", "PAR"],
     ["MIA", "MAD"], ["DEL", "LON"], ["CAI", "IST"], ["NBO", "DXB"], ["MEX", "MAD"], ["BKK", "HKG"], ["CPT", "GRU"], ["NYC", "LAX"], ["DXB", "SIN"]];
 
-  let W = null, svg, gLand, gRoutes, gTrails, gPlanes, gDots, gLabels, hubDot = {};
+  let W = null, photo = null, svg, gLand, gRoutes, gTrails, gPlanes, gDots, gLabels, hubDot = {};
   let hubRoutes = [], worldRoutes = [], planes = [], running = true, visible = true, last = 0, raf = 0, unit = 1;
   let trips = null, routeTrips = {};
 
@@ -77,7 +77,13 @@
     }
     gPlanes = el("g", {}, svg);
     gLabels = el("g", {}, svg);
+    /* Satellite photo layer (cream background): a real image of the Earth with slow drifting clouds */
+    photo = document.createElement("div");
+    photo.className = "wm-photo";
+    photo.innerHTML = '<img class="wm-earth" alt="" decoding="async"><div class="wm-clouds"></div>';
+    host.appendChild(photo);
     host.appendChild(svg);
+    loadPhoto();
 
     worldRoutes = WORLD.filter(([a, b]) => W.pts[a] && W.pts[b]).map(([a, b]) => makeRoute(a, b, true));
     for (const r of worldRoutes) {
@@ -109,6 +115,17 @@
     const n = parseInt(base.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v + j)));
     return `rgb(${f(n >> 16)}, ${f((n >> 8) & 255)}, ${f(n & 255)})`;
   }
+
+  function loadPhoto() {
+    if (!photo || document.documentElement.getAttribute("data-bg") !== "cream") return;
+    const img = photo.querySelector(".wm-earth");
+    if (!img.getAttribute("src")) {
+      img.onload = () => photo.classList.add("is-on");
+      img.src = "/static/img/earth-map.webp" + (ver ? "?v=" + ver : "");
+      photo.querySelector(".wm-clouds").style.backgroundImage = `url(/static/img/clouds.webp${ver ? "?v=" + ver : ""})`;
+    }
+  }
+  window.addEventListener("bg:change", loadPhoto);
 
   function makeRoute(from, to, world, trip) {
     const d = arcD(W.pts[from], W.pts[to]);
@@ -160,6 +177,11 @@
     if (!mobile && vw >= W.w * 0.95) y0 = Math.max(-20, Math.min(y0, W.h - vh + 10));
     svg.setAttribute("viewBox", `${x0.toFixed(1)} ${y0.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`);
     unit = vw / r.width;                         // svg units per CSS pixel
+    if (photo) {                                 // keep the photo exactly under the vector map
+      const k = r.width / vw;
+      photo.style.width = (W.w * k).toFixed(1) + "px"; photo.style.height = (W.h * k).toFixed(1) + "px";
+      photo.style.transform = `translate(${(-x0 * k).toFixed(1)}px, ${(-y0 * k).toFixed(1)}px)`;
+    }
     for (const p of planes) p.node.setAttribute("data-s", (p.route.world ? 1.15 : 1.5) * unit);
   }
 
