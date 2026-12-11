@@ -338,15 +338,24 @@
   window.esimCard = () => {
     const android = /android/i.test(navigator.userAgent);
     return `<div class="esim-card">
-      <div class="esim-head"><span aria-hidden="true">📶</span><div><b>אינטרנט בחו״ל עם ${ESIM.app}</b><small>כרטיס eSIM דיגיטלי, בלי לחפש סים בשדה. מזינים את הקוד בקנייה הראשונה (Reward Options → Referral Bonus) ומקבלים החזר של עד 5$</small></div></div>
-      <div class="esim-code"><span>קוד הזמנה בהרשמה (קוד אישי של מפתח האתר):</span><code>${ESIM.code}</code><button type="button" class="esim-copy">העתק</button></div>
-      <a class="esim-get" href="${android ? ESIM.android : ESIM.ios}" target="_blank" rel="noopener">להורדת האפליקציה</a></div>`;
+      <div class="esim-head"><span aria-hidden="true">📶</span><div><b>אינטרנט בחו״ל עם ${ESIM.app}</b><small>כרטיס eSIM דיגיטלי, בלי לחפש סים בשדה. בקנייה הראשונה מקבלים החזר של עד 5$</small></div></div>
+      <a class="esim-get" href="${android ? ESIM.android : ESIM.ios}" target="_blank" rel="noopener">להורדת האפליקציה</a>
+      <p class="esim-hint" hidden>✓ קוד ההטבה הועתק. בקנייה הראשונה בחרו <b>Reward Options</b> ← <b>Referral Bonus</b> והדביקו.</p>
+      <small class="esim-note">ההטבה ניתנת דרך קוד הזמנה של מפתח האתר</small></div>`;
   };
-  document.addEventListener("click", async e => {
-    const b = e.target.closest?.(".esim-copy"); if (!b) return;
-    try { await navigator.clipboard.writeText(ESIM.code); } catch { const r = document.createRange(); r.selectNode(b.previousElementSibling); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); }
-    b.textContent = "הועתק ✓"; setTimeout(() => (b.textContent = "העתק"), 1800);
-  });
+  const copyCode = () => {
+    try { navigator.clipboard?.writeText(ESIM.code).catch(() => {}); } catch {}
+    try {  // fallback for browsers without the clipboard API
+      const ta = Object.assign(document.createElement("textarea"), { value: ESIM.code });
+      ta.style.cssText = "position:fixed;opacity:0"; document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove();
+    } catch {}
+  };
+  // capture phase: runs before the external-link notice, while the tap still counts as a user gesture
+  document.addEventListener("click", e => {
+    const a = e.target.closest?.(".esim-get"); if (!a) return;
+    copyCode();
+    a.closest(".esim-card").querySelector(".esim-hint").hidden = false;
+  }, true);
   const slot = document.getElementById("esimSlot");
   if (slot) slot.innerHTML = window.esimCard();
 
