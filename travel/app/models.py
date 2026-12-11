@@ -95,6 +95,7 @@ class Hotel(BaseModel):
     rating: float
     price_per_night: float
     link: str = ""
+    estimate: bool = False  # a price estimate, not a real listing
 
 
 class Package(BaseModel):

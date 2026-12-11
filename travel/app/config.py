@@ -12,6 +12,7 @@ class Settings(BaseSettings):
         return v.strip().strip('"').strip("'").strip() if isinstance(v, str) else v
 
     kiwi_api_key: str | None = None
+    kiwi_live: bool = True  # Kiwi.com live search via its free public MCP server (no key)
     serpapi_key: str | None = None  # Google Flights live prices (serpapi.com, free monthly allowance)
     google_flights_daily_limit: int = 8
     travelpayouts_token: str | None = None

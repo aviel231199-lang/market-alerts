@@ -101,3 +101,49 @@ class GoogleFlights:
         except Exception as e:
             log.warning("google flights failed: %s", e)
             return []
+
+
+class GoogleHotels:
+    """Real hotels and nightly prices from Google Hotels (same SerpApi key and allowance as Google Flights)."""
+
+    def __init__(self, api_key: str, currency: str = "ILS", daily_limit: int = 6):
+        self.key, self.currency, self.daily_limit = api_key, currency.upper(), daily_limit
+        self.cache: dict[tuple, tuple[float, list]] = {}
+        self.usage = {"day": None, "calls": 0}
+
+    async def hotels(self, city: str, city_he: str, check_in: date, check_out: date, adults: int = 2) -> list:
+        from ..models import Hotel
+        key = (city, check_in, check_out, adults)
+        hit = self.cache.get(key)
+        if hit and time.time() - hit[0] < 12 * 3600:
+            return hit[1]
+        today = date.today()
+        if self.usage["day"] != today:
+            self.usage.update(day=today, calls=0)
+        if self.usage["calls"] >= self.daily_limit:
+            return []
+        self.usage["calls"] += 1
+        params = {"engine": "google_hotels", "q": f"{city} hotels", "check_in_date": check_in.isoformat(),
+                  "check_out_date": check_out.isoformat(), "adults": adults, "currency": self.currency,
+                  "hl": "en", "gl": "il", "api_key": self.key}
+        try:
+            async with httpx.AsyncClient(timeout=40) as c:
+                r = await c.get(URL, params=params)
+            r.raise_for_status()
+            body = r.json()
+            if body.get("error"):
+                raise RuntimeError(body["error"])
+        except Exception as e:
+            log.warning("google hotels failed: %s", e)
+            return []
+        out = []
+        for p in body.get("properties") or []:
+            price = ((p.get("rate_per_night") or {}).get("extracted_lowest"))
+            if not price or not p.get("name"):
+                continue
+            link = p.get("link") or ("https://www.google.com/travel/hotels?q=" + httpx.QueryParams({"q": f"{p['name']} {city}"})["q"])
+            out.append(Hotel(name=p["name"], city=city_he, stars=float(p.get("extracted_hotel_class") or 0),
+                             rating=round(float(p.get("overall_rating") or 0) * 2, 1), price_per_night=float(price), link=link))
+        out = out[:20]
+        self.cache[key] = (time.time(), out)
+        return out

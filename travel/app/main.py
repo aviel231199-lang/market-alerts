@@ -16,15 +16,17 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import ai, llm, telegram_bot
-from .airports import AIRPORTS, REGION_HE, REGIONS
+from .airports import AIRPORTS, REGION_HE, REGIONS, name_he
 from .alerts import check_alert, format_trip
 from .config import settings
 from .learning import dislike_airline, learn_from_choice
 from .models import AlertRule, SearchQuery, Trip
 from .packages import build_packages
 from .providers.base import FlightProvider
-from .providers.google_flights import GoogleFlights
+from .providers.google_flights import GoogleFlights, GoogleHotels
 from .providers.kiwi import KiwiProvider
+from .providers.kiwi_mcp import KiwiMcpProvider
+from .providers.multi import MultiProvider
 from .providers.mock import MockProvider
 from .providers.travelpayouts import TravelpayoutsProvider
 from .search import DEFAULT_PREFS, search
@@ -35,15 +37,21 @@ log = logging.getLogger("travel")
 STATIC = Path(__file__).parent / "static"
 
 def make_provider() -> FlightProvider:
+    sources: list[FlightProvider] = []
     if settings.travelpayouts_token:
-        return TravelpayoutsProvider(settings.travelpayouts_token, settings.travelpayouts_marker, settings.currency)
-    if settings.kiwi_api_key:
-        return KiwiProvider(settings.kiwi_api_key, settings.currency)
-    return MockProvider()
+        sources.append(TravelpayoutsProvider(settings.travelpayouts_token, settings.travelpayouts_marker, settings.currency))
+    elif settings.kiwi_api_key:
+        sources.append(KiwiProvider(settings.kiwi_api_key, settings.currency))
+    if settings.kiwi_live:
+        sources.append(KiwiMcpProvider(settings.currency))
+    if not sources:
+        return MockProvider()
+    return sources[0] if len(sources) == 1 else MultiProvider(sources)
 
 
 provider: FlightProvider = make_provider()
 live = GoogleFlights(settings.serpapi_key, settings.currency, settings.google_flights_daily_limit) if settings.serpapi_key else None
+live_hotels = GoogleHotels(settings.serpapi_key, settings.currency) if settings.serpapi_key else None
 store = Store()
 
 
@@ -363,7 +371,15 @@ class PackageReq(BaseModel):
 
 @app.post("/api/packages")
 async def api_packages(body: PackageReq):
-    return {"packages": build_packages(body.trip, body.adults, body.trip_adults)}
+    t = body.trip
+    hotels = None
+    if live_hotels:
+        check_in = t.outbound.segments[-1].arrive.date()
+        check_out = t.inbound.segments[0].depart.date() if t.inbound else check_in + timedelta(days=t.nights or 3)
+        city = AIRPORTS.get(t.destination, {}).get("city") or t.destination_name
+        found = await live_hotels.hotels(city, name_he(t.destination), check_in, check_out, body.adults)
+        hotels = found if len(found) >= 2 else None
+    return {"packages": build_packages(t, body.adults, body.trip_adults, hotels)}
 
 
 def _need_user(session: str | None) -> dict:

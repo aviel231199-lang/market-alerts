@@ -263,6 +263,7 @@
     .pkg-label { font-size: 16px; font-weight: 600; color: var(--ink-primary); }
     .pkg-total { font-size: 20px; font-weight: 700; color: var(--ink-primary); }
     .pkg a { color: var(--accent-blue); text-decoration: none; }
+    .pkg-note { font-size: 13px; color: var(--ink-muted); }
 
     /* Empty state */
     .empty-state {
@@ -683,6 +684,8 @@
       </div>`;
     }
 
+    const SRC = {google_flights: "Google Flights · מחיר חי", kiwi: "Kiwi.com · מחיר חי"};
+    const SRC_NAMES = {travelpayouts: "Aviasales", kiwi: "Kiwi.com", demo: "נתוני הדגמה"};
     function tripHtml(tr, i) {
       const its = [tr.outbound, tr.inbound].filter(Boolean);
       const warns = [...new Set(its.flatMap(x => x.warnings || []))];
@@ -697,7 +700,7 @@
         </div>
         <div class="tag-row">
           ${stopTag(tr)}
-          <span class="airline-label">${tr.outbound.provider === "google_flights" ? '<span class="src-tag">Google Flights · מחיר עדכני</span> ' : ""}${esc(airlines)} · ${tr.inbound ? "הלוך ושוב" : "כיוון אחד"}</span>
+          <span class="airline-label">${SRC[tr.outbound.provider] ? `<span class="src-tag">${SRC[tr.outbound.provider]}</span> ` : ""}${esc(airlines)} · ${tr.inbound ? "הלוך ושוב" : "כיוון אחד"}</span>
         </div>
         <div class="legs-list">${legRow(tr.outbound, "הלוך")}${legRow(tr.inbound, "חזור")}</div>
         ${warns.length ? `<div class="card-warn">⚠️ ${warns.map(esc).join("<br>⚠️ ")}</div>` : ""}
@@ -798,10 +801,11 @@
         const r = await api("/api/packages", {trip: LAST[i], adults: Math.max(2, tripAdults), trip_adults: tripAdults});
         box.innerHTML = r.packages.map(p => `<div class="pkg">
           <div class="pkg-head"><span class="pkg-label">${esc(p.label)}</span><span class="pkg-total">${fmt(p.total)} ₪</span></div>
-          <div>${esc(p.hotel.name)} · ${"★".repeat(p.hotel.stars)} · ציון ${p.hotel.rating}</div>
-          <div>${fmt(p.hotel.price_per_night)} ₪ ללילה · ${p.nights} לילות · ${fmt(p.per_person)} ₪ לאדם</div>
+          <div>${esc(p.hotel.name)}${p.hotel.stars ? " · " + "★".repeat(Math.round(p.hotel.stars)) : ""}${p.hotel.rating && !p.hotel.estimate ? ` · ציון ${p.hotel.rating}` : ""}</div>
+          <div>${p.hotel.estimate ? "בערך " : ""}${fmt(p.hotel.price_per_night)} ₪ ללילה · ${p.nights} לילות · ${fmt(p.per_person)} ₪ לאדם</div>
+          ${p.hotel.estimate ? `<div class="pkg-note">מחיר משוער לפי רמת המלון. בקישור למטה מוצאים מלונות אמיתיים.</div>` : ""}
           ${Object.keys(p.extras).length ? `<div>${Object.entries(p.extras).map(([k, v]) => `${esc(k)}: ${fmt(v)} ₪`).join(" · ")}</div>` : ""}
-          <a href="${esc(p.hotel.link)}" target="_blank" rel="noopener">לחיפוש המלון</a>
+          <a href="${esc(p.hotel.link)}" target="_blank" rel="noopener">${p.hotel.estimate ? "מלונות ברמה הזו ב-Booking" : "לפרטי המלון"}</a>
         </div>`).join("");
       } catch (e) { box.innerHTML = `<div class="pkg">לא הצלחנו לבנות חבילה כרגע</div>`; }
     }
@@ -879,7 +883,7 @@
       const d = new Date(); d.setDate(d.getDate() + 7); $("#dFrom").value = d.toISOString().slice(0, 10);
       d.setDate(d.getDate() + 30); $("#dTo").value = d.toISOString().slice(0, 10);
       renderChips(); paintTelegram();
-      $("#status").textContent = `מקור המחירים: ${META.provider === "demo" ? "נתוני הדגמה" : META.provider} · עוזר AI: ${META.ai ? "פעיל" : "בסיסי"} · Google Flights: ${META.google_flights ? "פעיל" : "לא מחובר"} · טלגרם: ${META.telegram ? "מחובר" : "לא מחובר"}`;
+      $("#status").textContent = `מנועי חיפוש: ${META.provider.split("+").map(p => SRC_NAMES[p] || p).concat(META.google_flights ? ["Google Flights"] : []).join(", ")} · עוזר AI: ${META.ai ? "פעיל" : "בסיסי"} · טלגרם: ${META.telegram ? "מחובר" : "לא מחובר"}`;
       const tabFromHash = {"#alerts": "alerts", "#hotels": "hotels", "#flights": "advanced"}[location.hash];
       if (tabFromHash) { activateTab(tabFromHash); panels[tabFromHash].scrollIntoView({block: "center"}); }
       if (REQ === 0) deals();

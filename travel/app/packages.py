@@ -1,5 +1,6 @@
 """Package builder: flight + hotel + real-cost extras (baggage, transfers, daily spend).
-Hotels are demo data; plug a Booking/Hotellook/Expedia provider into `hotels_for`."""
+Real hotels come from Google Hotels when a SerpApi key is set; otherwise `hotels_for` gives
+price estimates by star level (clearly marked as estimates, with a link to search real hotels)."""
 import math
 
 from .airports import AIRPORTS, name_he
@@ -15,8 +16,9 @@ def hotels_for(code: str, checkin: str) -> list[Hotel]:
     for stars, n in ((st, n) for st, names in HOTEL_NAMES.items() for n in names):
         price = round((90 + stars ** 2 * 28) * cost * (0.7 + _rand("hp", code, n, checkin[:7]) * 0.6))
         rating = round(min(9.8, 5.8 + stars * 0.6 + _rand("rt", code, n) * 1.6), 1)
-        out.append(Hotel(name=n, city=name_he(code), stars=stars, rating=rating, price_per_night=price,
-                         link=f"https://www.booking.com/searchresults.html?ss={AIRPORTS.get(code, {}).get('city', code)}"))
+        out.append(Hotel(name=f"מלון {stars} כוכבים", city=name_he(code), stars=stars, rating=rating, price_per_night=price,
+                         link=f"https://www.booking.com/searchresults.html?ss={AIRPORTS.get(code, {}).get('city', code)}&class={stars}",
+                         estimate=True))
     return out
 
 
