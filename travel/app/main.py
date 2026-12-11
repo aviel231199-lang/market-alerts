@@ -13,6 +13,7 @@ import time
 from fastapi import Cookie, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel
 
 from . import ai, guides, lastminute, llm, photos, places_i18n, telegram_bot
@@ -196,11 +197,12 @@ app = FastAPI(title="Budget Travel Agent", lifespan=lifespan)
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
 def _asset_version() -> str:
     h = hashlib.sha1()
-    for name in ("site.js", "site.css", "i18n.js", "i18n-dict.js"):
+    for name in ("site.js", "site.css", "i18n.js", "i18n-dict.js", "theme.css", "worldmap.js", "world.json"):
         h.update((STATIC / name).read_bytes())
     return h.hexdigest()[:10]
 
@@ -212,7 +214,8 @@ def _page(name: str) -> HTMLResponse:
     """Serve an HTML page with versioned asset links, so phones never keep an old site.js/site.css."""
     html = (STATIC / name).read_text(encoding="utf-8")
     html = html.replace('/static/site.js"', f'/static/site.js?v={ASSET_V}"').replace('/static/site.css"', f'/static/site.css?v={ASSET_V}"')
-    html = html.replace('/static/i18n.js"', f'/static/i18n.js?v={ASSET_V}"').replace('/static/i18n-dict.js"', f'/static/i18n-dict.js?v={ASSET_V}"')
+    for asset in ("i18n.js", "i18n-dict.js", "theme.css", "worldmap.js", "world.json"):
+        html = html.replace(f'/static/{asset}"', f'/static/{asset}?v={ASSET_V}"')
     return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 

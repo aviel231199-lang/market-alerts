@@ -1,6 +1,10 @@
 /* Translations of the site's Hebrew text: "עברית": ["English", "Русский"]. Place names come from the server (/api/meta). */
 window.I18N_DICT = {
   // Header, hero, tabs
+  "מחירים חיים": ["Live prices", "Цены в реальном времени"],
+  "יציאה מתל אביב וחיפה": ["Departing Tel Aviv & Haifa", "Вылеты из Тель-Авива и Хайфы"],
+  "עצירת האנימציה": ["Pause animation", "Остановить анимацию"],
+  "הפעלת האנימציה": ["Play animation", "Запустить анимацию"],
   "דלג לתוכן": ["Skip to content", "Перейти к содержимому"],
   "סוכן החופשות": ["Trip Agent", "Агент путешествий"],
   "סוכן החופשות: דף הבית": ["Trip Agent: home", "Агент путешествий: главная"],

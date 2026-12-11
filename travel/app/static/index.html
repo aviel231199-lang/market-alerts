@@ -18,10 +18,10 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;500;600;700&family=Heebo:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/site.css">
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#0e1c38">
+  <meta name="theme-color" content="#0f0f0f">
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="סוכן החופשות">
@@ -330,6 +330,7 @@
       .hero-bg, .mission-card, .search-form, .flight-card { animation: none; opacity: 1; transform: none; }
     }
   </style>
+  <link rel="stylesheet" href="/static/theme.css">
 </head>
 <body>
   <a class="skip-link" href="#main">דלג לתוכן</a>
@@ -356,15 +357,13 @@
   </header>
 
   <!-- Hero: Mission Card + Free-text Search -->
-  <section class="hero-stage a11y-target">
-    <img
-      class="hero-bg"
-      src="https://images.tryjuice.ai/assets/gen_G8m9LNSPVA3WGd16znU7bkUu/0.jpg"
-      alt="אישה מחייכת עם שיער מתולתל כהה בסוודר אוכרה חם מחזיקה סמארטפון ומביטה בו"
-    >
+  <section class="hero-stage a11y-target" data-enter>
+    <div class="hero-map" id="heroMap" aria-hidden="true"></div>
     <div class="hero-scrim" aria-hidden="true"></div>
 
     <div class="container hero-content">
+      <div class="hero-copy">
+      <p class="hero-kicker"><span class="live-dot" aria-hidden="true"></span><span>מחירים חיים · יציאה מתל אביב וחיפה</span></p>
       <div class="mission-card">
         <h1 class="mission-title">טיסות וחופשות בזול, בלי סוכנים</h1>
         <p class="mission-text">
@@ -386,7 +385,19 @@
         >
         <button type="submit" class="btn-search">חיפוש</button>
       </form>
+      <div class="hero-routes" id="heroRoutes" aria-live="polite"></div>
+      </div>
+
+      <figure class="hero-photo">
+        <img
+          class="hero-bg"
+          src="https://images.tryjuice.ai/assets/gen_G8m9LNSPVA3WGd16znU7bkUu/0.jpg"
+          alt="אישה מחייכת עם שיער מתולתל כהה בסוודר אוכרה חם מחזיקה סמארטפון ומביטה בו"
+        >
+        <div class="hero-ticket" id="heroTicket" hidden></div>
+      </figure>
     </div>
+    <button type="button" class="map-pause" id="mapPause" aria-pressed="false" aria-label="עצירת האנימציה"><span aria-hidden="true">❚❚</span></button>
   </section>
 
   <!-- Workspace: Tabs + Flight Results -->
@@ -547,6 +558,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/static/site.js"></script>
+  <script src="/static/worldmap.js" defer></script>
 
   <script>
     const $ = s => document.querySelector(s);
@@ -804,6 +816,7 @@
     function setCount(n) { $("#resultsCount").textContent = n === 1 ? "תוצאה אחת נמצאה" : `${n} תוצאות נמצאו`; }
 
     function render(trips, rec, note, withWatch) {
+      try { window.dispatchEvent(new CustomEvent("trips:shown", {detail: trips || []})); } catch (e) {}
       LAST = trips;
       $("#recBox").innerHTML = (rec || note) ? `<div class="rec-block">
           ${note ? `<button type="button" class="btn-back-deals" onclick="backToDeals()"><span aria-hidden="true">→</span> חזרה לדילים החמים</button>` : ""}

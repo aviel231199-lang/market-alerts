@@ -1,0 +1,283 @@
+/* Live world map in the hero: planes fly from Tel Aviv / Haifa to the destinations on screen,
+   and a few more cross the rest of the world. Pause button; still under reduced motion. */
+(function () {
+  const host = document.getElementById("heroMap");
+  if (!host) return;
+  const NS = "http://www.w3.org/2000/svg";
+  const stage = host.closest(".hero-stage");
+  const pauseBtn = document.getElementById("mapPause");
+  const ticket = document.getElementById("heroTicket");
+  const routesBox = document.getElementById("heroRoutes");
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const self = document.currentScript || document.querySelector('script[src*="worldmap.js"]');
+  const ver = (self && (self.src.split("?v=")[1] || "")) || "";
+  const T = s => (window.T ? window.T(s) : s);
+  const LOC = () => window.LOCALE || "he-IL";
+
+  const PLANE = "M7,0 L2.4,-1.1 L-0.6,-6.6 L-2.2,-6.6 L-0.4,-1.2 L-4.2,-1 L-5.6,-3 L-6.6,-3 L-5.8,0 L-6.6,3 L-5.6,3 L-4.2,1 L-0.4,1.2 L-2.2,6.6 L-0.6,6.6 L2.4,1.1 Z";
+  const DEFAULT = ["ATH", "LCA", "BUD", "PRG", "FCO", "BCN", "LON", "PAR", "DXB", "BKK", "TBS", "VIE", "RHO", "IST"];
+  const WORLD = [["NYC", "LON"], ["LAX", "NRT"], ["GRU", "LIS"], ["JNB", "DXB"], ["SIN", "SYD"], ["HKG", "NRT"], ["YYZ", "PAR"],
+    ["MIA", "MAD"], ["DEL", "LON"], ["CAI", "IST"], ["NBO", "DXB"], ["MEX", "MAD"], ["BKK", "HKG"], ["CPT", "GRU"], ["NYC", "LAX"], ["DXB", "SIN"]];
+
+  let W = null, svg, gRoutes, gTrails, gPlanes, gDots, gLabels, hubDot = {};
+  let hubRoutes = [], worldRoutes = [], planes = [], running = true, visible = true, last = 0, raf = 0, unit = 1;
+  let trips = null, routeTrips = {};
+
+  const el = (name, attrs, parent) => {
+    const n = document.createElementNS(NS, name);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+
+  function arcD(a, b) {
+    const [x1, y1] = a, [x2, y2] = b;
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+    let nx = -dy / len, ny = dx / len;
+    if (ny > 0) { nx = -nx; ny = -ny; }            // bow the arc toward the north
+    const h = Math.min(len * 0.28, 70);
+    return `M${x1},${y1} Q${(mx + nx * h).toFixed(1)},${(my + ny * h).toFixed(1)} ${x2},${y2}`;
+  }
+
+  function build(data) {
+    W = data;
+    svg = el("svg", { viewBox: `0 0 ${W.w} ${W.h}`, preserveAspectRatio: "xMidYMid slice", role: "presentation", focusable: "false" });
+    const defs = el("defs", {}, svg);
+    const pat = el("pattern", { id: "wmDots", width: 6, height: 6, patternUnits: "userSpaceOnUse" }, defs);
+    el("circle", { cx: 1, cy: 1, r: 0.55, fill: "rgba(255,255,255,0.07)" }, pat);
+    const glow = el("radialGradient", { id: "wmGlow" }, defs);
+    el("stop", { offset: "0", "stop-color": "#dafa9c", "stop-opacity": "0.22" }, glow);
+    el("stop", { offset: "1", "stop-color": "#dafa9c", "stop-opacity": "0" }, glow);
+
+    el("rect", { x: -2000, y: -2000, width: 5000, height: 5000, fill: "url(#wmDots)" }, svg);
+    el("path", { d: W.land, class: "wm-land" }, svg);
+    el("path", { d: W.borders, class: "wm-borders" }, svg);
+    gRoutes = el("g", {}, svg);
+    gTrails = el("g", {}, svg);
+    gDots = el("g", {}, svg);
+    // hubs
+    for (const code of ["TLV", "HFA"]) {
+      const [x, y] = W.pts[code];
+      const g = el("g", {}, gDots);
+      if (code === "TLV") el("circle", { cx: x, cy: y, r: 26, fill: "url(#wmGlow)" }, g);
+      el("circle", { cx: x, cy: y, r: 3, class: "wm-ring" }, g);
+      el("circle", { cx: x, cy: y, r: 3, class: "wm-ring r2" }, g);
+      el("circle", { cx: x, cy: y, r: code === "TLV" ? 2.6 : 1.8, class: "wm-hub" }, g);
+      hubDot[code] = g;
+    }
+    gPlanes = el("g", {}, svg);
+    gLabels = el("g", {}, svg);
+    host.appendChild(svg);
+
+    worldRoutes = WORLD.filter(([a, b]) => W.pts[a] && W.pts[b]).map(([a, b]) => makeRoute(a, b, true));
+    for (const r of worldRoutes) {
+      el("circle", { cx: W.pts[r.from][0], cy: W.pts[r.from][1], r: 1.3, class: "wm-dot is-world" }, gDots);
+      el("circle", { cx: W.pts[r.to][0], cy: W.pts[r.to][1], r: 1.3, class: "wm-dot is-world" }, gDots);
+    }
+    setHubRoutes(trips || null);
+    fit();
+    spawnAll();
+    if (!reduce.matches) start(); else still();
+  }
+
+  function makeRoute(from, to, world, trip) {
+    const d = arcD(W.pts[from], W.pts[to]);
+    const path = el("path", { d, class: "wm-route" + (world ? " is-world" : "") }, gRoutes);
+    return { from, to, world, trip, path, len: path.getTotalLength() };
+  }
+
+  function setHubRoutes(list) {
+    if (!W) return;
+    for (const r of hubRoutes) { r.path.remove(); if (r.dot) r.dot.remove(); }
+    hubRoutes = [];
+    routeTrips = {};
+    let picks = [];
+    if (list && list.length) {
+      const seen = new Set();
+      list.forEach((t, i) => {
+        const to = t.destination, from = (t.outbound && t.outbound.segments && t.outbound.segments[0] && t.outbound.segments[0].origin) || "TLV";
+        if (!W.pts[to] || seen.has(to)) return;
+        seen.add(to);
+        picks.push({ from: W.pts[from] ? from : "TLV", to, trip: { name: t.destination_name || to, price: t.total_price, i } });
+      });
+    }
+    if (!picks.length) picks = DEFAULT.filter(c => W.pts[c]).map(to => ({ from: "TLV", to, trip: null }));
+    picks = picks.slice(0, 14);
+    for (const p of picks) {
+      const r = makeRoute(p.from, p.to, false, p.trip);
+      r.dot = el("circle", { cx: W.pts[p.to][0], cy: W.pts[p.to][1], r: 1.9, class: "wm-dot" }, gDots);
+      hubRoutes.push(r);
+    }
+    // retarget hub planes
+    planes.filter(p => !p.route.world).forEach((p, k) => assign(p, hubRoutes[k % hubRoutes.length], Math.random() * 0.8));
+    renderChips(list);
+    if (reduce.matches || !running) still();
+  }
+
+  function fit() {
+    if (!svg) return;
+    const r = host.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const a = r.width / r.height, mobile = r.width < 1060;
+    const rtl = document.documentElement.dir === "rtl";
+    const [hx, hy] = W.pts.TLV;
+    let vw, fx, fy;
+    if (r.width < 1060) { vw = Math.max(400, Math.min(700, r.width * 0.78)); fx = 0.5; fy = 0.5; }
+    else { vw = Math.min(W.w * 1.02, W.h * a); fx = rtl ? 0.40 : 0.64; fy = 0.43; }
+    const vh = vw / a;
+    let x0 = hx - fx * vw, y0 = hy - fy * vh;
+    if (!mobile && vw >= W.w * 0.95) y0 = Math.max(-20, Math.min(y0, W.h - vh + 10));
+    svg.setAttribute("viewBox", `${x0.toFixed(1)} ${y0.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`);
+    unit = vw / r.width;                         // svg units per CSS pixel
+    for (const p of planes) p.node.setAttribute("data-s", (p.route.world ? 1.15 : 1.5) * unit);
+  }
+
+  function spawnAll() {
+    const nHub = Math.min(6, Math.max(3, hubRoutes.length));
+    const nWorld = Math.min(5, worldRoutes.length);
+    for (let k = 0; k < nHub; k++) planes.push(makePlane(false, hubRoutes[k % hubRoutes.length], k / nHub));
+    const shuffled = worldRoutes.slice().sort(() => Math.random() - 0.5);
+    for (let k = 0; k < nWorld; k++) planes.push(makePlane(true, shuffled[k], Math.random()));
+  }
+
+  function makePlane(world, route, t) {
+    const trail = el("path", { class: "wm-trail" + (world ? " is-world" : "") }, gTrails);
+    const node = el("path", { d: PLANE, class: "wm-plane" + (world ? " is-world" : "") }, gPlanes);
+    const p = { world, trail, node, route: null, t: 0, back: false, dur: 6 };
+    assign(p, route, t);
+    p.node.setAttribute("data-s", (world ? 1.15 : 1.5) * unit);
+    return p;
+  }
+
+  function assign(p, route, t) {
+    if (!route) return;
+    p.route = route; p.t = t || 0; p.back = false;
+    p.dur = 3.2 + route.len / (route.world ? 34 : 30);
+    p.trail.setAttribute("d", route.path.getAttribute("d"));
+  }
+
+  const ease = t => 0.5 - Math.cos(Math.PI * t) / 2;
+
+  function place(p) {
+    const r = p.route; if (!r) return;
+    const e = ease(Math.min(1, Math.max(0, p.t)));
+    const s = p.back ? 1 - e : e;
+    const pos = s * r.len;
+    const a = r.path.getPointAtLength(pos);
+    const b = r.path.getPointAtLength(Math.min(r.len, Math.max(0, pos + (p.back ? -0.6 : 0.6))));
+    let ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+    if (pos >= r.len - 0.6 && !p.back) {
+      const c = r.path.getPointAtLength(r.len - 0.6); ang = Math.atan2(a.y - c.y, a.x - c.x) * 180 / Math.PI;
+    }
+    const sc = parseFloat(p.node.getAttribute("data-s")) || 1;
+    p.node.setAttribute("transform", `translate(${a.x.toFixed(2)},${a.y.toFixed(2)}) rotate(${ang.toFixed(1)}) scale(${sc.toFixed(3)})`);
+    const trail = Math.min(r.len, 46 * Math.min(1, unit * 1.4) + 6);
+    const head = pos, tail = p.back ? Math.min(r.len, head + trail) : Math.max(0, head - trail);
+    const startAt = Math.min(head, tail), span = Math.abs(head - tail);
+    p.trail.setAttribute("stroke-dasharray", `0 ${startAt.toFixed(2)} ${span.toFixed(2)} ${(r.len + 10).toFixed(2)}`);
+    const fade = Math.min(1, p.t * 6, (1 - p.t) * 6);
+    p.trail.style.opacity = fade.toFixed(2);
+  }
+
+  function land(p) {
+    const r = p.route;
+    if (!r.world) {
+      const at = p.back ? r.from : r.to;
+      if (!p.back && r.trip) label(r, at);
+      if (!p.back && r.trip && p === planes[0]) setTicket(r);
+      if (!p.back) { p.back = true; p.t = 0; return; }   // fly home on the same route
+      assign(p, hubRoutes[Math.floor(Math.random() * hubRoutes.length)], 0); p.back = false;
+    } else {
+      const free = worldRoutes.filter(w => !planes.some(q => q.route === w));
+      assign(p, free.length ? free[Math.floor(Math.random() * free.length)] : r, 0);
+    }
+  }
+
+  const money = v => Math.round(v).toLocaleString(LOC()) + " ₪";
+
+  const shown = [];
+  function label(r, code) {
+    let [x, y] = W.pts[code];
+    const k = Math.max(0.5, unit);
+    const now = performance.now();
+    for (let i = shown.length - 1; i >= 0; i--) if (now - shown[i].at > 3100) shown.splice(i, 1);
+    if (shown.some(o => Math.abs(o.x - x) < 120 * k && Math.abs(o.y - y) < 28 * k)) return;   // keep labels apart
+    shown.push({ x, y, at: now });
+    const g = el("g", { class: "wm-label", opacity: 0 }, gLabels);
+    const fs = 11.5 * k;
+    const t = el("text", { x: 0, y: 0, "font-size": fs.toFixed(2), "text-anchor": "middle", "dominant-baseline": "central" }, g);
+    const n = document.createElementNS(NS, "tspan"); n.textContent = T(r.trip.name.replace(/\s*\(.*\)/, "")) + "  "; t.appendChild(n);
+    const pr = document.createElementNS(NS, "tspan"); pr.setAttribute("class", "wm-price"); pr.textContent = money(r.trip.price); t.appendChild(pr);
+    let w = 90 * k;
+    try { w = t.getComputedTextLength() + 16 * k; } catch (e) {}
+    const h = 22 * k;
+    const rect = el("rect", { x: (-w / 2).toFixed(2), y: (-h / 2).toFixed(2), width: w.toFixed(2), height: h.toFixed(2), rx: (h / 2).toFixed(2) });
+    g.insertBefore(rect, t);
+    const vb = svg.viewBox.baseVal, pad = 6 * k;
+    x = Math.max(vb.x + w / 2 + pad, Math.min(vb.x + vb.width - w / 2 - pad, x));   // stay on screen
+    g.setAttribute("transform", `translate(${x.toFixed(1)},${(y - 16 * k).toFixed(1)})`);
+    requestAnimationFrame(() => g.setAttribute("opacity", 1));
+    setTimeout(() => { g.setAttribute("opacity", 0); setTimeout(() => g.remove(), 450); }, 2600);
+    while (gLabels.childNodes.length > 4) gLabels.firstChild.remove();
+  }
+
+  function setTicket(r) {
+    if (!ticket || !r || !r.trip) return;
+    const html = `<small>${r.from} → ${r.to}</small><div class="tk-row"><strong>${esc(T(r.trip.name.replace(/\s*\(.*\)/, "")))}</strong><b>${money(r.trip.price)}</b></div>`;
+    if (ticket.hidden) { ticket.innerHTML = html; ticket.hidden = false; return; }
+    ticket.classList.add("is-swap");
+    setTimeout(() => { ticket.innerHTML = html; ticket.classList.remove("is-swap"); }, 260);
+  }
+
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  function renderChips(list) {
+    if (!routesBox) return;
+    if (!list || !list.length) { routesBox.innerHTML = ""; return; }
+    const seen = new Set();
+    const best = list.map((t, i) => ({ t, i })).filter(({ t }) => { if (seen.has(t.destination)) return false; seen.add(t.destination); return true; })
+      .sort((a, b) => a.t.total_price - b.t.total_price).slice(0, 3);
+    routesBox.innerHTML = best.map(({ t, i }) =>
+      `<button type="button" class="route-chip" data-trip="${i}">${esc(t.destination_name || t.destination)} <b>${money(t.total_price)}</b></button>`).join("");
+    const first = hubRoutes.find(r => r.trip);
+    if (first && ticket && ticket.hidden) setTicket(first);
+  }
+  if (routesBox) routesBox.addEventListener("click", e => {
+    const b = e.target.closest(".route-chip"); if (!b) return;
+    const card = document.getElementById("trip-" + b.dataset.trip);
+    if (card) { card.scrollIntoView({ behavior: reduce.matches ? "auto" : "smooth", block: "center" }); card.classList.add("is-flash"); setTimeout(() => card.classList.remove("is-flash"), 1600); }
+  });
+
+  function frame(now) {
+    raf = 0;
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now;
+    for (const p of planes) {
+      p.t += dt / p.dur;
+      if (p.t >= 1) land(p);
+      place(p);
+    }
+    if (running && visible) raf = requestAnimationFrame(frame);
+  }
+  function start() { if (!raf && running && visible && !reduce.matches) { last = 0; raf = requestAnimationFrame(frame); } }
+  function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+  function still() { stop(); planes.forEach((p, k) => { if (p.t < 0.15 || p.t > 0.85) p.t = 0.35 + (k % 4) * 0.12; place(p); }); }
+
+  if (pauseBtn) pauseBtn.addEventListener("click", () => {
+    running = !running;
+    pauseBtn.setAttribute("aria-pressed", String(!running));
+    pauseBtn.setAttribute("aria-label", running ? T("עצירת האנימציה") : T("הפעלת האנימציה"));
+    pauseBtn.innerHTML = `<span aria-hidden="true">${running ? "❚❚" : "▶"}</span>`;
+    stage && stage.classList.toggle("is-paused", !running);
+    running ? start() : stop();
+  });
+  reduce.addEventListener && reduce.addEventListener("change", () => (reduce.matches ? still() : start()));
+  if ("IntersectionObserver" in window) new IntersectionObserver(es => { visible = es[0].isIntersecting; visible ? start() : stop(); }).observe(host);
+  document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
+  let rz = 0;
+  window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { fit(); if (!raf) planes.forEach(place); }, 120); });
+  window.addEventListener("trips:shown", e => { trips = e.detail || []; setHubRoutes(trips); });
+
+  fetch("/static/world.json" + (ver ? "?v=" + ver : ""), { cache: "force-cache" })
+    .then(r => r.json()).then(build).catch(() => { host.classList.add("is-off"); });
+})();
