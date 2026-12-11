@@ -35,3 +35,6 @@ mobile/ios/.symlinks/
 
 # MCP servers config (no secrets)
 !.mcp.json
+
+# design checker working files
+.taste-skill/
