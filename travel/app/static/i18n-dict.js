@@ -1,6 +1,16 @@
 /* Translations of the site's Hebrew text: "עברית": ["English", "Русский"]. Place names come from the server (/api/meta). */
 window.I18N_DICT = {
   // Header, hero, tabs
+  "לפרטים ולהזמנה": ["Details & booking", "Подробнее и бронирование"],
+  "לחצו לדיל": ["Click for the deal", "Нажмите, чтобы открыть предложение"],
+  "אין דיל כרגע": ["No deal right now", "Сейчас нет предложений"],
+  "לחצו לחיפוש": ["click to search", "нажмите для поиска"],
+  "צבע רקע": ["Background colour", "Цвет фона"],
+  "רקע שחור": ["Black background", "Чёрный фон"],
+  "רקע שמנת": ["Cream background", "Кремовый фон"],
+  "רקע צהוב": ["Yellow background", "Жёлтый фон"],
+  "מזעור כפתור הנגישות": ["Minimise the accessibility button", "Свернуть кнопку доступности"],
+  "הצגת כפתור הנגישות": ["Show the accessibility button", "Показать кнопку доступности"],
   "מחירים חיים": ["Live prices", "Цены в реальном времени"],
   "יציאה מתל אביב וחיפה": ["Departing Tel Aviv & Haifa", "Вылеты из Тель-Авива и Хайфы"],
   "עצירת האנימציה": ["Pause animation", "Остановить анимацию"],

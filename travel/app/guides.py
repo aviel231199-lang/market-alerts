@@ -148,6 +148,7 @@ def _layout(title: str, desc: str, body: str, asset_v: str) -> str:
   <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;500;600;700&family=Heebo:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/site.css?v={asset_v}">
   <link rel="stylesheet" href="/static/theme.css?v={asset_v}">
+  <script src="/static/bg.js?v={asset_v}"></script>
   <link rel="manifest" href="/static/manifest.webmanifest">
 </head>
 <body class="guide-page">

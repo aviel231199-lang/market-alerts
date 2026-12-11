@@ -80,10 +80,69 @@
       ${OPTS.map(([k, label]) => `<button type="button" class="a11y-opt" data-a11y="${k}" aria-pressed="false">${label}</button>`).join("")}
     </div>
     <div class="a11y-foot"><a href="/accessibility">הצהרת נגישות</a><button type="button" id="a11yReset">איפוס הגדרות</button></div>`;
-  document.body.append(btn, panel);
+  /* Floating, draggable button with a minimise switch; position and state are remembered */
+  const wrap = document.createElement("div");
+  wrap.className = "a11y-float";
+  const minBtn = document.createElement("button");
+  minBtn.type = "button"; minBtn.className = "a11y-min"; minBtn.setAttribute("aria-label", "מזעור כפתור הנגישות"); minBtn.innerHTML = '<span aria-hidden="true">–</span>';
+  wrap.append(btn, minBtn);
+  document.body.append(wrap, panel);
+  let pos = null, mini = false;
+  try { pos = JSON.parse(localStorage.getItem("a11yPos") || "null"); mini = localStorage.getItem("a11yMin") === "1"; } catch (e) {}
+  const place = () => {
+    if (!pos) { wrap.style.left = wrap.style.top = ""; return; }
+    const w = wrap.offsetWidth || 56, h = wrap.offsetHeight || 56;
+    const x = Math.max(6, Math.min(innerWidth - w - 6, pos.x * innerWidth)), y = Math.max(6, Math.min(innerHeight - h - 6, pos.y * innerHeight));
+    wrap.style.left = x + "px"; wrap.style.top = y + "px"; wrap.style.right = "auto"; wrap.style.bottom = "auto";
+  };
+  const setMini = m => {
+    mini = m; wrap.classList.toggle("is-min", m);
+    btn.setAttribute("aria-label", m ? "הצגת כפתור הנגישות" : "פתיחת תפריט נגישות");
+    try { localStorage.setItem("a11yMin", m ? "1" : "0"); } catch (e) {}
+    requestAnimationFrame(place);
+  };
+  setMini(mini); place();
+  addEventListener("resize", place);
+  let drag = null, moved = false;
+  btn.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    const r = wrap.getBoundingClientRect();
+    drag = {dx: e.clientX - r.left, dy: e.clientY - r.top, sx: e.clientX, sy: e.clientY}; moved = false;
+    btn.setPointerCapture(e.pointerId);
+  });
+  btn.addEventListener("pointermove", e => {
+    if (!drag) return;
+    if (!moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
+    moved = true; wrap.classList.add("is-drag");
+    pos = {x: (e.clientX - drag.dx) / innerWidth, y: (e.clientY - drag.dy) / innerHeight}; place();
+    if (panel.classList.contains("is-open")) near();
+  });
+  const endDrag = () => {
+    if (!drag) return; drag = null; wrap.classList.remove("is-drag");
+    if (moved) try { localStorage.setItem("a11yPos", JSON.stringify(pos)); } catch (e) {}
+  };
+  btn.addEventListener("pointerup", endDrag); btn.addEventListener("pointercancel", endDrag);
+  minBtn.addEventListener("click", () => { open(false); setMini(true); });
+  /* Keyboard: arrow keys move the button too */
+  btn.addEventListener("keydown", e => {
+    const k = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key]; if (!k || !e.altKey) return;
+    e.preventDefault(); const r = wrap.getBoundingClientRect();
+    pos = {x: (r.left + k[0] * 24) / innerWidth, y: (r.top + k[1] * 24) / innerHeight}; place();
+    try { localStorage.setItem("a11yPos", JSON.stringify(pos)); } catch (err) {}
+  });
+  function near() {
+    const r = wrap.getBoundingClientRect(), pw = panel.offsetWidth, ph = panel.offsetHeight;
+    let x = r.right - pw; if (x < 8) x = Math.min(innerWidth - pw - 8, r.left);
+    let y = r.top - ph - 10; if (y < 8) y = Math.min(innerHeight - ph - 8, r.bottom + 10);
+    panel.style.left = Math.max(8, x) + "px"; panel.style.top = Math.max(8, y) + "px"; panel.style.right = "auto"; panel.style.bottom = "auto";
+  }
 
-  const open = show => { panel.classList.toggle("is-open", show); btn.setAttribute("aria-expanded", String(show)); if (show) panel.querySelector(".a11y-close").focus(); };
-  btn.addEventListener("click", () => open(!panel.classList.contains("is-open")));
+  const open = show => { panel.classList.toggle("is-open", show); btn.setAttribute("aria-expanded", String(show)); if (show) { near(); panel.querySelector(".a11y-close").focus(); } };
+  btn.addEventListener("click", e => {
+    if (moved) { moved = false; e.preventDefault(); return; }
+    if (mini) { setMini(false); return; }
+    open(!panel.classList.contains("is-open"));
+  });
   panel.querySelector(".a11y-close").addEventListener("click", () => { open(false); btn.focus(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && panel.classList.contains("is-open")) { open(false); btn.focus(); } });
   document.querySelectorAll("[data-open-a11y]").forEach(b => b.addEventListener("click", () => open(true)));

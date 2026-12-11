@@ -116,15 +116,29 @@
 
   /* Language switcher, placed in the header */
   window.setLang = l => { localStorage.setItem("lang", l); document.cookie = `lang=${l}; path=/; max-age=31536000; samesite=lax`; location.reload(); };
+  const FLAGS = {
+    he: '<svg viewBox="0 0 30 22" preserveAspectRatio="xMidYMid slice"><rect width="30" height="22" fill="#fff"/><rect y="2.5" width="30" height="3" fill="#0038b8"/><rect y="16.5" width="30" height="3" fill="#0038b8"/><g fill="none" stroke="#0038b8" stroke-width="1.1"><path d="M15 6.6l3.6 6.2h-7.2z"/><path d="M15 15.4l-3.6-6.2h7.2z"/></g></svg>',
+    en: '<svg viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice"><rect width="60" height="30" fill="#012169"/><path d="M0,0 60,30M60,0 0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 60,30M60,0 0,30" stroke="#c8102e" stroke-width="2.4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#c8102e" stroke-width="6"/></svg>',
+    ru: '<svg viewBox="0 0 30 21" preserveAspectRatio="xMidYMid slice"><rect width="30" height="7" fill="#fff"/><rect y="7" width="30" height="7" fill="#0039a6"/><rect y="14" width="30" height="7" fill="#d52b1e"/></svg>',
+  };
+  const LANGS = [["he", "עברית", "HE"], ["en", "English", "EN"], ["ru", "Русский", "RU"]];
+  window.FLAG_SVG = FLAGS;
   document.addEventListener("DOMContentLoaded", () => {
-    const slot = document.querySelector(".header-actions");
+    const slot = document.querySelector(".header-actions") || document.querySelector(".site-header .container");
     if (!slot) return;
-    const sel = document.createElement("select");
-    sel.className = "lang-pick"; sel.setAttribute("data-no-i18n", "");
-    sel.setAttribute("aria-label", "Language / שפה / Язык");
-    sel.innerHTML = [["he", "עב"], ["en", "EN"], ["ru", "RU"]]
-      .map(([k, v]) => `<option value="${k}" ${k === LANG ? "selected" : ""}>${v}</option>`).join("");
-    sel.addEventListener("change", () => window.setLang(sel.value));
-    slot.prepend(sel);
+    const box = document.createElement("div");
+    box.className = "lang-menu"; box.setAttribute("data-no-i18n", "");
+    const cur = LANGS.find(l => l[0] === LANG) || LANGS[0];
+    box.innerHTML = `<button type="button" class="lang-btn" aria-haspopup="true" aria-expanded="false" aria-label="Language / שפה / Язык: ${cur[1]}">
+        <span class="flag" aria-hidden="true">${FLAGS[cur[0]]}</span><span class="lang-code">${cur[2]}</span><span class="lang-caret" aria-hidden="true">▾</span></button>
+      <div class="lang-list" role="menu" hidden>${LANGS.map(([k, name]) =>
+        `<button type="button" role="menuitemradio" aria-checked="${k === LANG}" lang="${k}" data-lang="${k}"><span class="flag" aria-hidden="true">${FLAGS[k]}</span><span>${name}</span></button>`).join("")}</div>`;
+    const btn = box.querySelector(".lang-btn"), list = box.querySelector(".lang-list");
+    const show = on => { list.hidden = !on; btn.setAttribute("aria-expanded", String(on)); };
+    btn.addEventListener("click", e => { e.stopPropagation(); show(list.hidden); if (!list.hidden) list.querySelector('[aria-checked="true"]').focus(); });
+    list.addEventListener("click", e => { const o = e.target.closest("[data-lang]"); if (o) { show(false); if (o.dataset.lang !== LANG) window.setLang(o.dataset.lang); } });
+    document.addEventListener("click", e => { if (!box.contains(e.target)) show(false); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !list.hidden) { show(false); btn.focus(); } });
+    slot.prepend(box);
   });
 })();

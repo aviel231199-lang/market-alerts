@@ -19,7 +19,7 @@
   const WORLD = [["NYC", "LON"], ["LAX", "NRT"], ["GRU", "LIS"], ["JNB", "DXB"], ["SIN", "SYD"], ["HKG", "NRT"], ["YYZ", "PAR"],
     ["MIA", "MAD"], ["DEL", "LON"], ["CAI", "IST"], ["NBO", "DXB"], ["MEX", "MAD"], ["BKK", "HKG"], ["CPT", "GRU"], ["NYC", "LAX"], ["DXB", "SIN"]];
 
-  let W = null, svg, gRoutes, gTrails, gPlanes, gDots, gLabels, hubDot = {};
+  let W = null, svg, gLand, gRoutes, gTrails, gPlanes, gDots, gLabels, hubDot = {};
   let hubRoutes = [], worldRoutes = [], planes = [], running = true, visible = true, last = 0, raf = 0, unit = 1;
   let trips = null, routeTrips = {};
 
@@ -44,14 +44,14 @@
     svg = el("svg", { viewBox: `0 0 ${W.w} ${W.h}`, preserveAspectRatio: "xMidYMid slice", role: "presentation", focusable: "false" });
     const defs = el("defs", {}, svg);
     const pat = el("pattern", { id: "wmDots", width: 6, height: 6, patternUnits: "userSpaceOnUse" }, defs);
-    el("circle", { cx: 1, cy: 1, r: 0.55, fill: "rgba(255,255,255,0.07)" }, pat);
+    el("circle", { cx: 1, cy: 1, r: 0.55, class: "wm-ocean-dot" }, pat);
     const glow = el("radialGradient", { id: "wmGlow" }, defs);
     el("stop", { offset: "0", "stop-color": "#dafa9c", "stop-opacity": "0.22" }, glow);
     el("stop", { offset: "1", "stop-color": "#dafa9c", "stop-opacity": "0" }, glow);
 
     el("rect", { x: -2000, y: -2000, width: 5000, height: 5000, fill: "url(#wmDots)" }, svg);
-    el("path", { d: W.land, class: "wm-land" }, svg);
-    el("path", { d: W.borders, class: "wm-borders" }, svg);
+    gLand = el("g", { class: "wm-countries" }, svg);
+    for (const [cc, d] of W.countries) el("path", { d, class: "wm-c", "data-cc": cc }, gLand);
     gRoutes = el("g", {}, svg);
     gTrails = el("g", {}, svg);
     gDots = el("g", {}, svg);
@@ -98,7 +98,7 @@
         const to = t.destination, from = (t.outbound && t.outbound.segments && t.outbound.segments[0] && t.outbound.segments[0].origin) || "TLV";
         if (!W.pts[to] || seen.has(to)) return;
         seen.add(to);
-        picks.push({ from: W.pts[from] ? from : "TLV", to, trip: { name: t.destination_name || to, price: t.total_price, i } });
+        picks.push({ from: W.pts[from] ? from : "TLV", to, trip: { name: t.destination_name || to, price: t.total_price, i, t } });
       });
     }
     if (!picks.length) picks = DEFAULT.filter(c => W.pts[c]).map(to => ({ from: "TLV", to, trip: null }));
@@ -111,6 +111,7 @@
     // retarget hub planes
     planes.filter(p => !p.route.world).forEach((p, k) => assign(p, hubRoutes[k % hubRoutes.length], Math.random() * 0.8));
     renderChips(list);
+    markCountries(list);
     if (reduce.matches || !running) still();
   }
 
@@ -223,11 +224,77 @@
 
   function setTicket(r) {
     if (!ticket || !r || !r.trip) return;
-    const html = `<small>${r.from} → ${r.to}</small><div class="tk-row"><strong>${esc(T(r.trip.name.replace(/\s*\(.*\)/, "")))}</strong><b>${money(r.trip.price)}</b></div>`;
+    ticketTrip = r.trip.t || null;
+    const html = `<small>${r.from} → ${r.to}</small><div class="tk-row"><strong>${esc(T(r.trip.name.replace(/\s*\(.*\)/, "")))}</strong><b>${money(r.trip.price)}</b></div><span class="tk-cta">${esc(T("לפרטים ולהזמנה"))} <span aria-hidden="true">←</span></span>`;
     if (ticket.hidden) { ticket.innerHTML = html; ticket.hidden = false; return; }
     ticket.classList.add("is-swap");
     setTimeout(() => { ticket.innerHTML = html; ticket.classList.remove("is-swap"); }, 260);
   }
+
+  let ticketTrip = null;
+  if (ticket) ticket.addEventListener("click", () => { if (ticketTrip && window.openBooking) window.openBooking(ticketTrip); });
+
+  /* ---- Hover a country: its name and the cheapest deal there; click opens it ---- */
+  const tip = document.createElement("div");
+  tip.className = "wm-tip"; tip.hidden = true; tip.setAttribute("role", "status");
+  if (stage) stage.appendChild(tip);
+  const LANGC = () => (window.LANG || document.documentElement.lang || "he");
+  let names = null;
+  const cname = cc => {
+    try { if (!names || names.l !== LANGC()) names = { l: LANGC(), dn: new Intl.DisplayNames([LANGC()], { type: "region" }), he: new Intl.DisplayNames(["he"], { type: "region" }) }; return names.dn.of(cc); }
+    catch (e) { return cc; }
+  };
+  const heName = cc => { try { cname(cc); return names.he.of(cc); } catch (e) { return cc; } };
+  let byCountry = {};
+  function markCountries(list) {
+    byCountry = {};
+    (list || []).forEach((t, i) => {
+      const cc = W.cc[t.destination]; if (!cc) return;
+      const cur = byCountry[cc];
+      if (!cur) byCountry[cc] = { best: t, n: 1 };
+      else { cur.n++; if (t.total_price < cur.best.total_price) cur.best = t; }
+    });
+    if (!gLand) return;
+    gLand.querySelectorAll(".wm-c").forEach(p => p.classList.toggle("has-deal", !!byCountry[p.dataset.cc]));
+  }
+  let hot = null, tapped = null;
+  function showTip(path, ev) {
+    if (hot !== path) { if (hot) hot.classList.remove("is-hot"); hot = path; path.classList.add("is-hot"); gLand.appendChild(path); }
+    const cc = path.dataset.cc, d = byCountry[cc];
+    const name = cname(cc);
+    tip.innerHTML = d
+      ? `<strong>${esc(name)}</strong><span class="wm-tip-row">${esc(T(d.best.destination_name || d.best.destination))} · <b>${money(d.best.total_price)}</b></span><span class="wm-tip-cta">${esc(T("לחצו לדיל"))}</span>`
+      : `<strong>${esc(name)}</strong><span class="wm-tip-cta">${esc(T("אין דיל כרגע · לחצו לחיפוש"))}</span>`;
+    tip.classList.toggle("has-deal", !!d);
+    tip.hidden = false;
+    const box = stage.getBoundingClientRect();
+    let x = ev.clientX - box.left, y = ev.clientY - box.top;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    x = Math.max(8, Math.min(box.width - w - 8, x - w / 2));
+    y = y - h - 16 < 8 ? y + 22 : y - h - 16;
+    tip.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
+  }
+  function hideTip() { tip.hidden = true; if (hot) hot.classList.remove("is-hot"); hot = null; }
+  function act(path) {
+    const cc = path.dataset.cc, d = byCountry[cc];
+    hideTip();
+    if (d && window.openBooking) { window.openBooking(d.best); return; }
+    const box = document.getElementById("askText"), form = document.getElementById("searchForm");
+    if (box && form) { box.value = "טיסה ל" + heName(cc); form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", { cancelable: true })); }
+  }
+  host.addEventListener("pointermove", e => {
+    if (e.pointerType === "touch") return;
+    const p = e.target.closest && e.target.closest(".wm-c");
+    p ? showTip(p, e) : hideTip();
+  });
+  host.addEventListener("pointerleave", hideTip);
+  host.addEventListener("click", e => {
+    const p = e.target.closest && e.target.closest(".wm-c");
+    if (!p) { hideTip(); tapped = null; return; }
+    const touch = e.pointerType === "touch" || (window.matchMedia && matchMedia("(hover: none)").matches);
+    if (touch && tapped !== p) { tapped = p; showTip(p, e); return; }   // first tap shows, second opens
+    tapped = null; act(p);
+  });
 
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
