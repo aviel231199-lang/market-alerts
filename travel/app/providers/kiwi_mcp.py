@@ -17,7 +17,8 @@ from .base import FlightProvider
 log = logging.getLogger(__name__)
 URL = "https://mcp.kiwi.com"
 CACHE_SECONDS = 20 * 60
-HEADERS = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+HEADERS = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+           "User-Agent": "Mozilla/5.0 (compatible; TravelDealsSite/1.0; MCP client)", "MCP-Protocol-Version": "2025-06-18"}
 
 
 def _d(x) -> str:
@@ -50,7 +51,8 @@ class KiwiMcpProvider(FlightProvider):
         body = {"jsonrpc": "2.0", "id": self._id, "method": "tools/call", "params": {"name": "search-flight", "arguments": args}}
         async with self.sem, httpx.AsyncClient(timeout=45) as c:
             r = await c.post(URL, json=body, headers=HEADERS)
-        r.raise_for_status()
+        if r.status_code >= 400:
+            raise RuntimeError(f"HTTP {r.status_code}: {r.text[:200]}")
         msg = _parse_rpc(r.text)
         if msg.get("error"):
             raise RuntimeError(msg["error"].get("message", "kiwi error"))
