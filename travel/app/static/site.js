@@ -98,7 +98,7 @@
 /* ---------- Accounts, the chat agent, install-as-app (shared by every page) ---------- */
 (function () {
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const fmt = n => Math.round(n).toLocaleString("he-IL");
+  const fmt = n => Math.round(n).toLocaleString(window.LOCALE || "he-IL");
   async function post(path, body, timeoutMs = 90000) {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeoutMs);
     let r;
@@ -236,7 +236,7 @@
     const box = document.createElement("div"); box.className = "agent-trips";
     box.innerHTML = list.map((t, i) => {
       const d = new Date(String(t.outbound.segments[0].depart).slice(0, 10) + "T12:00:00");
-      const when = d.toLocaleDateString("he-IL", {day: "numeric", month: "long"});
+      const when = d.toLocaleDateString(window.LOCALE || "he-IL", {day: "numeric", month: "long"});
       return `<div class="agent-trip"><div><b>${esc(t.destination_name || t.destination)}</b><span>${when}${t.nights ? " · " + t.nights + " לילות" : ""} · ${t.outbound.stops ? t.outbound.stops + " עצירות" : "ישיר"}</span></div>
         <div style="text-align:left"><div class="agent-price">${fmt(t.total_price)} ₪</div><button type="button" class="agent-book" data-i="${i}">איפה להזמין</button></div></div>`;
     }).join("");
@@ -366,7 +366,7 @@
     const codes = [...new Set(its.flatMap(x => x.segments.map(s => s.airline)).filter(Boolean))];
     const found = t.outbound.booking_links?.[0];
     const selfT = its.some(x => x.self_transfer);
-    const fmt = n => Math.round(n).toLocaleString("he-IL");
+    const fmt = n => Math.round(n).toLocaleString(window.LOCALE || "he-IL");
     let host = ""; try { host = new URL(found).hostname.replace(/^www\./, ""); } catch {}
     modal.querySelector("#bookBody").innerHTML = `
       <h2 id="bookTitle">איפה להזמין?</h2>

@@ -290,3 +290,15 @@ html, body { overflow-x: clip; }
 .guide-card b,.guide-card small{padding:0 14px}
 .guide-card small{color:#5b6475}
 @media (max-width:600px){.guide-hero h1{font-size:34px}.guide-hero{min-height:240px}}
+
+/* Language picker */
+.lang-pick{appearance:none;-webkit-appearance:none;border:1px solid #d9dce5;background:#fff;color:#0e1c38;border-radius:999px;padding:8px 12px;font:600 14px/1 inherit;cursor:pointer}
+.btn-login{white-space:nowrap}
+html.is-ltr .header-actions{gap:8px}
+@media (max-width:560px){
+  .lang-pick{padding:7px 9px;font-size:13px}
+  .header-actions{gap:6px}
+  .btn-login{padding-inline:12px}
+}
+@media (max-width:430px){ .btn-telegram-top{display:none} }
+@media (max-width:430px){ html[lang="ru"] .brand-wordmark{font-size:16px !important} }

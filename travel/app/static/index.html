@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>סוכן החופשות: טיסות וחופשות בזול באופן עצמאי</title>
   <!-- Travelpayouts Drive (site verification + affiliate monetization) -->
+  <script src="/static/i18n-dict.js"></script>
+  <script src="/static/i18n.js"></script>
   <script nowprocket data-noptimize="1" data-cfasync="false" data-wpfc-render="false" seraph-accel-crit="1" data-no-defer="1" data-cmp-ab="2">
     (function () {
         var script = document.createElement("script");
@@ -292,6 +294,7 @@
     @media (max-width: 1060px) {
       .flights-grid { grid-template-columns: repeat(2, 1fr); }
     }
+    @media (max-width: 430px) { .btn-telegram-top { display: none; } }
     @media (max-width: 720px) {
       .site-header { height: 72px; }
       .brand-wordmark { font-size: 20px; }
@@ -301,6 +304,8 @@
       .header-inner { gap: 10px; }
       .toast { top: 14px; bottom: auto; transform: translateX(-50%) translateY(-20px); }
       .btn-telegram-top span { display: none; }
+      .header-actions { gap: 6px; }
+      .btn-login { padding-inline: 12px; }
       .hero-stage { padding: 330px 0 28px; }
       .hero-bg { object-position: 70% 15%; }
       .hero-scrim { background: linear-gradient(180deg, rgba(14, 28, 56, 0.15) 0%, rgba(14, 28, 56, 0.55) 40%, rgba(14, 28, 56, 0.85) 100%); }
@@ -546,7 +551,7 @@
   <script>
     const $ = s => document.querySelector(s);
     let REQ = 0, META = {}, LAST = [], LASTQ = {adults: 1}, selected = new Set(["anywhere"]), dealDays = 60, lmDays = 14, USUAL = {};
-    const fmt = n => Math.round(n).toLocaleString("he-IL");
+    const fmt = n => Math.round(n).toLocaleString(window.LOCALE || "he-IL");
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
     const ap = c => META.airports?.[c] || c;
     const toast = $("#toast"); let toastTimer;
@@ -676,19 +681,22 @@
     }
 
     /* Cards */
-    const hm = s => { const m = String(s).match(/T(\d{2}:\d{2})/); return m ? m[1] : new Date(s).toLocaleTimeString("he-IL", {hour: "2-digit", minute: "2-digit"}); };
+    const hm = s => { const m = String(s).match(/T(\d{2}:\d{2})/); return m ? m[1] : new Date(s).toLocaleTimeString(window.LOCALE || "he-IL", {hour: "2-digit", minute: "2-digit"}); };
     const dur = m => `<bdi>${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}</bdi> שע׳`;
     const day = s => new Date(String(s).slice(0, 10) + "T12:00:00");
-    const monthName = d => d.toLocaleDateString("he-IL", {month: "long"});
+    // month as written after a day number ("28 мая", not "май")
+    const monthName = d => new Intl.DateTimeFormat(window.LOCALE || "he-IL", {day: "numeric", month: "long"}).formatToParts(d).find(p => p.type === "month").value;
+    const HE = (window.LANG || "he") === "he";
 
     function datesText(tr) {
       const a = day(tr.outbound.segments[0].depart);
-      const nights = tr.nights ? ` · ${tr.nights} לילות` : " · כיוון אחד";
-      if (!tr.inbound) return `${a.getDate()} ב${monthName(a)}${nights}`;
+      const nights = tr.nights ? " · " + T("{n} לילות", {n: tr.nights}) : " · " + T("כיוון אחד");
+      const inM = d => HE ? `ב${monthName(d)}` : monthName(d);
+      if (!tr.inbound) return `${a.getDate()} ${inM(a)}${nights}`;
       const b = day(tr.inbound.segments[0].depart);
       const range = a.getMonth() === b.getMonth()
-        ? `${a.getDate()}–${b.getDate()} ב${monthName(a)}`
-        : `${a.getDate()} ב${monthName(a)}–${b.getDate()} ב${monthName(b)}`;
+        ? `${a.getDate()}–${b.getDate()} ${inM(a)}`
+        : `${a.getDate()} ${inM(a)}–${b.getDate()} ${inM(b)}`;
       return range + nights;
     }
 
@@ -818,7 +826,7 @@
 
     function describe(q) {
       const d = q.destination.map(x => META.regions[x] || ap(x)).join(", ");
-      const from = q.origin && q.origin.join() !== "TLV" ? `מ${q.origin.map(ap).join(" / ")} ל` : "";
+      const from = q.origin && q.origin.join() !== "TLV" ? (HE ? `מ${q.origin.map(ap).join(" / ")} ל` : `${q.origin.map(ap).join(" / ")} → `) : "";
       return `הבנתי: ${from}${d} · יציאה בין ${q.date_from} ל־${q.date_to}` + (q.nights_min ? ` · ${q.nights_min}–${q.nights_max} לילות` : " · כיוון אחד")
         + (q.max_price ? ` · עד ${fmt(q.max_price)} ₪` : "") + (q.adults > 1 ? ` · ${q.adults} נוסעים` : "") + (q.weekends_only ? ' · סופ"ש' : "");
     }
@@ -990,6 +998,7 @@
 
     (async () => {
       META = await api("/api/meta");
+      window.I18N_ADD && I18N_ADD(META.places_i18n);
       const d = new Date(); d.setDate(d.getDate() + 7); $("#dFrom").value = d.toISOString().slice(0, 10);
       d.setDate(d.getDate() + 30); $("#dTo").value = d.toISOString().slice(0, 10);
       renderChips(); paintTelegram();

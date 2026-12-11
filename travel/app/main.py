@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import ai, guides, lastminute, llm, photos, telegram_bot
+from . import ai, guides, lastminute, llm, photos, places_i18n, telegram_bot
 from .airports import AIRPORTS, REGION_HE, REGIONS, name_he
 from .alerts import check_alert, format_trip
 from .config import settings
@@ -200,7 +200,7 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 def _asset_version() -> str:
     h = hashlib.sha1()
-    for name in ("site.js", "site.css"):
+    for name in ("site.js", "site.css", "i18n.js", "i18n-dict.js"):
         h.update((STATIC / name).read_bytes())
     return h.hexdigest()[:10]
 
@@ -212,6 +212,7 @@ def _page(name: str) -> HTMLResponse:
     """Serve an HTML page with versioned asset links, so phones never keep an old site.js/site.css."""
     html = (STATIC / name).read_text(encoding="utf-8")
     html = html.replace('/static/site.js"', f'/static/site.js?v={ASSET_V}"').replace('/static/site.css"', f'/static/site.css?v={ASSET_V}"')
+    html = html.replace('/static/i18n.js"', f'/static/i18n.js?v={ASSET_V}"').replace('/static/i18n-dict.js"', f'/static/i18n-dict.js?v={ASSET_V}"')
     return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
@@ -282,6 +283,7 @@ async def meta():
             "sources": getattr(provider, "status", None),
             "contact_email": settings.contact_email,
             "guides": {g["code"]: s for s, g in guides.GUIDES.items()},
+            "places_i18n": places_i18n.hebrew_map(),
             "airports": {k: v["he"] for k, v in AIRPORTS.items()}, "regions": REGION_HE, "region_codes": REGIONS}
 
 
@@ -376,22 +378,32 @@ class ChatBody(BaseModel):
     messages: list[dict]
 
 
+def site_lang(lang: str | None) -> str:
+    """The language the visitor picked on the site (a cookie the page sets)."""
+    return lang if lang in ("en", "ru") else "he"
+
+
+NO_TRIPS = {"he": "לא מצאתי טיסות שמתאימות לבקשה הזו. נסו תאריכים גמישים יותר, יעד רחב יותר או תקציב גבוה יותר.",
+            "en": "I couldn't find flights for this request. Try more flexible dates, a wider destination or a higher budget.",
+            "ru": "Не нашёл подходящих рейсов. Попробуйте более гибкие даты, другое направление или больший бюджет."}
+
+
 @app.post("/api/chat")
-async def api_chat(body: ChatBody, session: str | None = Cookie(None)):
-    turn = await ai.chat(body.messages)
+async def api_chat(body: ChatBody, session: str | None = Cookie(None), lang: str | None = Cookie(None)):
+    lang = site_lang(lang)
+    turn = await ai.chat(body.messages, lang)
     if not turn["search_request"]:
         return {"reply": turn["reply"], "trips": [], "query": None, "ai": turn["ai"]}
     q = await ai.parse_text(turn["search_request"])
     trips = (await search(provider, q, prefs(uid(session)), live))[:4]
-    rec = await ai.recommend(trips, turn["search_request"]) if trips else \
-        "לא מצאתי טיסות שמתאימות לבקשה הזו. נסו תאריכים גמישים יותר, יעד רחב יותר או תקציב גבוה יותר."
+    rec = await ai.recommend(trips, turn["search_request"], lang) if trips else NO_TRIPS[lang]
     return {"reply": rec, "trips": trips, "query": q, "ai": turn["ai"]}
 
 
 @app.post("/api/search")
-async def api_search(q: SearchQuery, session: str | None = Cookie(None)):
+async def api_search(q: SearchQuery, session: str | None = Cookie(None), lang: str | None = Cookie(None)):
     trips = await search(provider, q, prefs(uid(session)), live)
-    return {"trips": trips, "recommendation": ai.template_recommendation(trips), "query": q, "kiwi": kiwi_calls(q)}
+    return {"trips": trips, "recommendation": ai.template_recommendation(trips, site_lang(lang)), "query": q, "kiwi": kiwi_calls(q)}
 
 
 class Ask(BaseModel):
@@ -399,10 +411,10 @@ class Ask(BaseModel):
 
 
 @app.post("/api/ask")
-async def api_ask(body: Ask, session: str | None = Cookie(None)):
+async def api_ask(body: Ask, session: str | None = Cookie(None), lang: str | None = Cookie(None)):
     q = await ai.parse_text(body.text)
     trips = await search(provider, q, prefs(uid(session)), live)
-    return {"query": q, "trips": trips, "recommendation": await ai.recommend(trips, body.text), "kiwi": kiwi_calls(q)}
+    return {"query": q, "trips": trips, "recommendation": await ai.recommend(trips, body.text, site_lang(lang)), "kiwi": kiwi_calls(q)}
 
 
 def deals_query(days: int, max_price: float | None, weekends: bool = False) -> SearchQuery:

@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from pydantic import BaseModel
 
 from .airports import AIRPORTS, REGIONS, name_he
-from . import llm
+from . import llm, places_i18n
 from .models import SearchQuery, Trip
 
 log = logging.getLogger(__name__)
@@ -141,20 +141,35 @@ def _summary(trips: list[Trip]) -> list[dict]:
              "self_transfer": t.outbound.self_transfer, "hours": round(t.outbound.duration_min / 60, 1)} for t in trips[:8]]
 
 
-def template_recommendation(trips: list[Trip]) -> str:
+REC_TEXT = {
+    "he": ("לא נמצאו תוצאות. נסה להרחיב את טווח התאריכים, היעד או התקציב.", "🏆 הכי משתלם בסך הכל: {n} ב-{p} ₪", " (וגם הכי זול)",
+           "💸 הכי זול: {n} ב-{p} ₪", "⚡ הכי נוח: {n}, {h} שעות טיסה",
+           "💡 חלק מהמחירים הזולים מבוססים על קונקשן עצמאי — כדאי להשאיר מרווח זמן ולטוס עם תיק יד."),
+    "en": ("No results. Try wider dates, more destinations or a higher budget.", "🏆 Best value overall: {n} for {p} ₪", " (also the cheapest)",
+           "💸 Cheapest: {n} for {p} ₪", "⚡ Most convenient: {n}, {h} h flight",
+           "💡 Some of the cheapest fares are self-transfers: leave time between flights and fly with hand luggage."),
+    "ru": ("Ничего не найдено. Попробуйте расширить даты, направления или бюджет.", "🏆 Лучший вариант: {n} за {p} ₪", " (и самый дешёвый)",
+           "💸 Самый дешёвый: {n} за {p} ₪", "⚡ Самый удобный: {n}, {h} ч в полёте",
+           "💡 Часть дешёвых цен — с самостоятельной пересадкой: оставьте запас времени и летите с ручной кладью."),
+}
+
+
+def template_recommendation(trips: list[Trip], lang: str = "he") -> str:
+    tx = REC_TEXT.get(lang, REC_TEXT["he"])
     if not trips:
-        return "לא נמצאו תוצאות. נסה להרחיב את טווח התאריכים, היעד או התקציב."
+        return tx[0]
+    name = lambda t: places_i18n.name(t.destination, lang, t.destination_name)
     cheapest = min(trips, key=lambda t: t.total_price)
     fastest = min(trips, key=lambda t: t.outbound.duration_min)
     best = trips[0]
-    parts = [f"🏆 הכי משתלם בסך הכל: {best.destination_name} ב-{best.total_price:,.0f} ₪"
-             + (" (וגם הכי זול)" if cheapest is best else "")]
+    parts = [tx[1].format(n=name(best), p=f"{best.total_price:,.0f}") + (tx[2] if cheapest is best else "")]
     if cheapest is not best:
-        parts.append(f"💸 הכי זול: {cheapest.destination_name} ב-{cheapest.total_price:,.0f} ₪")
+        parts.append(tx[3].format(n=name(cheapest), p=f"{cheapest.total_price:,.0f}"))
     if fastest is not cheapest:
-        parts.append(f"⚡ הכי נוח: {fastest.destination_name}, {fastest.outbound.duration_min // 60}:{fastest.outbound.duration_min % 60:02d} שעות טיסה")
+        m = fastest.outbound.duration_min
+        parts.append(tx[4].format(n=name(fastest), h=f"{m // 60}:{m % 60:02d}"))
     if any(t.outbound.self_transfer for t in trips[:5]):
-        parts.append("💡 חלק מהמחירים הזולים מבוססים על קונקשן עצמאי — כדאי להשאיר מרווח זמן ולטוס עם תיק יד.")
+        parts.append(tx[5])
     return "\n".join(parts)
 
 
@@ -163,12 +178,15 @@ RECOMMEND_SYSTEM = ("אתה סוכן נסיעות ישראלי חסכן וכן. 
                     "כל המחירים בשקלים: כתוב אותם כך: 350 ₪ (לא אירו ולא דולר). כתוב תאריכים כמו 5 בפברואר, ומשך טיסה כמו 2:30 שעות.")
 
 
-async def recommend(trips: list[Trip], request: str = "") -> str:
+LANG_NOTE = {"en": "\nWrite the answer in English. Prices in ₪ (shekels).", "ru": "\nНапиши ответ по-русски. Цены в ₪ (шекелях)."}
+
+
+async def recommend(trips: list[Trip], request: str = "", lang: str = "he") -> str:
     if not trips:
-        return template_recommendation(trips)
-    text = await llm.complete(RECOMMEND_SYSTEM, [{"role": "user", "text":
+        return template_recommendation(trips, lang)
+    text = await llm.complete(RECOMMEND_SYSTEM + LANG_NOTE.get(lang, ""), [{"role": "user", "text":
         f"בקשה: {request}\nתוצאות: {json.dumps(_summary(trips), ensure_ascii=False)}"}])
-    return text.strip() if text and text.strip() else template_recommendation(trips)
+    return text.strip() if text and text.strip() else template_recommendation(trips, lang)
 
 
 class ChatTurn(BaseModel):
@@ -187,16 +205,25 @@ CHAT_SYSTEM = (
     "דברים שמשתנים (ויזות, דרישות כניסה): אמור שכדאי לוודא באתר הרשמי.")
 
 
-async def chat(history: list[dict]) -> dict:
+CHAT_LANG = {"en": "\nThe site is shown in English: write `reply` in English (search_request stays in Hebrew).",
+             "ru": "\nСайт открыт на русском: пиши `reply` по-русски (search_request оставь на иврите)."}
+CHAT_FALLBACK = {
+    "he": ("מחפש לך…", "היי! 👋 אני כאן. ספרו לי לאן, מתי ובכמה, למשל: \"סופ\"ש ביוון בפברואר עד 600 שקל\", ואחפש לכם."),
+    "en": ("Searching…", "Hi! 👋 Tell me where, when and your budget, for example: \"a weekend in Greece in February under 600 shekels\"."),
+    "ru": ("Ищу…", "Привет! 👋 Напишите, куда, когда и какой бюджет, например: «выходные в Греции в феврале до 600 шекелей»."),
+}
+
+
+async def chat(history: list[dict], lang: str = "he") -> dict:
     """history: [{"role": "user"|"assistant", "text"}]. Returns {"reply", "search_request"}."""
     history = [m for m in history if m.get("text")][-12:]
     last = history[-1]["text"] if history else ""
-    raw = await llm.complete(CHAT_SYSTEM, history, ChatTurn.model_json_schema() | {"additionalProperties": False})
+    fb = CHAT_FALLBACK.get(lang, CHAT_FALLBACK["he"])
+    raw = await llm.complete(CHAT_SYSTEM + CHAT_LANG.get(lang, ""), history, ChatTurn.model_json_schema() | {"additionalProperties": False})
     if raw is None:  # no AI right now: search only when the message looks like a trip request
         if looks_like_trip(last):
-            return {"reply": "מחפש לך…", "search_request": last, "ai": False}
-        return {"reply": "היי! 👋 אני כאן. ספרו לי לאן, מתי ובכמה, למשל: \"סופ\"ש ביוון בפברואר עד 600 שקל\", ואחפש לכם.",
-                "search_request": "", "ai": False}
+            return {"reply": fb[0], "search_request": last, "ai": False}
+        return {"reply": fb[1], "search_request": "", "ai": False}
     try:
         t = ChatTurn.model_validate_json(_json_text(raw))
         return {"reply": t.reply, "search_request": t.search_request.strip(), "ai": True}
