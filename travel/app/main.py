@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import ai, lastminute, llm, photos, telegram_bot
+from . import ai, guides, lastminute, llm, photos, telegram_bot
 from .airports import AIRPORTS, REGION_HE, REGIONS, name_he
 from .alerts import check_alert, format_trip
 from .config import settings
@@ -238,6 +238,27 @@ async def api_photo(code: str = "", name: str = ""):
     return Response(got[0], media_type=got[1], headers={"Cache-Control": "public, max-age=2592000"})
 
 
+@app.get("/guides")
+async def guides_index():
+    return HTMLResponse(guides.index_page(ASSET_V), headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/guide/{slug}")
+async def guide(slug: str):
+    html = guides.guide_page(slug, ASSET_V)
+    if not html:
+        raise HTTPException(404, "אין מדריך כזה")
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/guide-flights")
+async def guide_flights(code: str):
+    t = date.today()
+    q = SearchQuery(destination=[code.upper()[:3]], date_from=t + timedelta(days=3), date_to=t + timedelta(days=75),
+                    nights_min=3, nights_max=7, sort="cheapest", limit=4)
+    return {"trips": await search(provider, q, prefs())}
+
+
 @app.get("/privacy")
 async def privacy_page():
     return _page("privacy.html")
@@ -260,6 +281,7 @@ async def meta():
             "ai_model": llm._gemini_model.get("name"), "ai_error": llm.STATUS["last_error"],
             "sources": getattr(provider, "status", None),
             "contact_email": settings.contact_email,
+            "guides": {g["code"]: s for s, g in guides.GUIDES.items()},
             "airports": {k: v["he"] for k, v in AIRPORTS.items()}, "regions": REGION_HE, "region_codes": REGIONS}
 
 

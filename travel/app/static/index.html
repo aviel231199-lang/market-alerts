@@ -401,7 +401,7 @@
 
       <!-- Context Panel: Hot deals -->
       <div class="context-panel is-open" id="panel-deals">
-        <div class="panel-title">דילים חמים מתל אביב</div>
+        <div class="panel-title">דילים חמים מתל אביב <a class="guides-link" href="/guides">📖 מדריכי יעדים</a></div>
         <div class="panel-row">
           <button type="button" class="filter-pill" data-days="30">30 הימים הקרובים</button>
           <button type="button" class="filter-pill is-selected" data-days="60">60 יום</button>
@@ -743,6 +743,10 @@
           <button type="button" class="btn-package" onclick="packages(${i})">בנה חבילה</button>
           <button type="button" class="btn-book" onclick="openBooking(LAST[${i}])">איפה להזמין</button>
         </div>
+        <div class="card-links">
+          ${META.guides?.[tr.destination] ? `<a href="/guide/${META.guides[tr.destination]}">📖 מדריך ל${esc(tr.destination_name || ap(tr.destination))}</a>` : ""}
+          <a href="https://www.facebook.com/search/groups/?q=${encodeURIComponent("טיולים ב" + (tr.destination_name || ap(tr.destination)).replace(/\s*\(.*\)/, ""))}" target="_blank" rel="noopener">👥 קבוצות פייסבוק על היעד</a>
+        </div>
         <button type="button" class="btn-choose" onclick="choose(${i})">👍 בחרתי בזה</button>
       </article>`;
     }
@@ -992,7 +996,9 @@
       $("#status").textContent = `מנועי חיפוש: ${META.provider.split("+").map(p => SRC_NAMES[p] || p).concat(META.google_flights ? ["Google Flights"] : []).join(", ")} · עוזר AI: ${META.ai ? "פעיל" : "בסיסי"} · טלגרם: ${META.telegram ? "מחובר" : "לא מחובר"}`;
       const tabFromHash = {"#alerts": "alerts", "#hotels": "hotels", "#flights": "advanced", "#lastminute": "lastminute"}[location.hash];
       if (tabFromHash) { activateTab(tabFromHash); panels[tabFromHash].scrollIntoView({block: "center"}); }
-      if (tabFromHash === "lastminute") lastMinute();
+      const q0 = new URLSearchParams(location.search).get("q");
+      if (q0) { $("#askText").value = q0; history.replaceState(null, "", "/"); ask(); }
+      else if (tabFromHash === "lastminute") lastMinute();
       else if (REQ === 0) deals();
     })();
   </script>

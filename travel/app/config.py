@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     gemini_model: str | None = None  # optional; by default the newest stable Flash model is picked
     claude_model: str = "claude-opus-5-5"
     ai_daily_limit: int = 150  # max Claude calls per day; after that the free rule-based parser is used
-    contact_email: str | None = None  # shown in the footer and legal pages
+    contact_email: str | None = "aviel231199@gmail.com"  # shown in the footer and legal pages
 
     alert_interval_min: int = 180
     db_path: str = "travel.db"

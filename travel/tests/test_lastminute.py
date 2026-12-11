@@ -42,3 +42,16 @@ def test_drop_pct():
         destination, total_price = "ATH", 300
     assert lastminute.drop_pct(T, {"ATH": 400}) == 25
     assert lastminute.drop_pct(T, {"ATH": 250}) == 0
+
+
+def test_guides(tmp_path, monkeypatch):
+    c = make_client(tmp_path, monkeypatch)
+    import app.main as m
+    m.settings.travelpayouts_token = None
+    m.provider = m.make_provider()
+    assert "מדריכי יעדים" in c.get("/guides").text
+    page = c.get("/guide/athens").text
+    assert "אתונה" in page and "facebook.com/search/groups" in page
+    assert c.get("/guide/nowhere").status_code == 404
+    assert c.get("/api/guide-flights?code=ATH").json()["trips"]
+    assert c.get("/api/meta").json()["guides"]["ATH"] == "athens"

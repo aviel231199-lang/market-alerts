@@ -19,6 +19,8 @@
             <a href="/#flights">טיסות</a>
             <a href="/#hotels">מלונות וצימרים</a>
             <a href="/#alerts">התראות בטלגרם</a>
+            <a href="/#lastminute">טיסות רגע אחרון</a>
+            <a href="/guides">מדריכי יעדים</a>
           </div>
           <div class="footer-col">
             <h3>מידע משפטי</h3>
