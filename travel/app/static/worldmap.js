@@ -45,13 +45,23 @@
     const defs = el("defs", {}, svg);
     const pat = el("pattern", { id: "wmDots", width: 6, height: 6, patternUnits: "userSpaceOnUse" }, defs);
     el("circle", { cx: 1, cy: 1, r: 0.55, class: "wm-ocean-dot" }, pat);
+    const ocean = el("radialGradient", { id: "wmOcean", cx: "0.55", cy: "0.42", r: "0.75" }, defs);
+    el("stop", { offset: "0", "stop-color": "#5b9cc9" }, ocean);
+    el("stop", { offset: "0.55", "stop-color": "#3b7cb0" }, ocean);
+    el("stop", { offset: "1", "stop-color": "#1f5684" }, ocean);
     const glow = el("radialGradient", { id: "wmGlow" }, defs);
     el("stop", { offset: "0", "stop-color": "#dafa9c", "stop-opacity": "0.22" }, glow);
     el("stop", { offset: "1", "stop-color": "#dafa9c", "stop-opacity": "0" }, glow);
 
     el("rect", { x: -2000, y: -2000, width: 5000, height: 5000, fill: "url(#wmDots)" }, svg);
+    el("rect", { x: -2000, y: -2000, width: 5000, height: 5000, class: "wm-ocean", fill: "url(#wmOcean)" }, svg);
+    el("path", { d: W.countries.map(c => c[1]).join(""), class: "wm-shore" }, svg);
+    el("path", { d: W.countries.map(c => c[1]).join(""), class: "wm-shore wm-shore-2" }, svg);
     gLand = el("g", { class: "wm-countries" }, svg);
-    for (const [cc, d] of W.countries) el("path", { d, class: "wm-c", "data-cc": cc }, gLand);
+    for (const [cc, d] of W.countries) {
+      const p = el("path", { d, class: "wm-c", "data-cc": cc }, gLand);
+      p.style.setProperty("--bio", biome(cc));
+    }
     gRoutes = el("g", {}, svg);
     gTrails = el("g", {}, svg);
     gDots = el("g", {}, svg);
@@ -78,6 +88,26 @@
     fit();
     spawnAll();
     if (!reduce.matches) start(); else still();
+  }
+
+  /* Natural colours per country, by its main land cover (used by the cream background) */
+  const BIOMES = {
+    rain: ["#3d6b30", "BR CO VE GY SR EC PE CD CG GA CM CF GQ ID MY PG BN PH LA KH VN MM LR SL CR PA NI HN GT BZ LK TW UG RW BI SB TL"],
+    forest: ["#56803f", "RU CA FI SE NO EE LV LT BY PL DE CZ SK AT CH SI HR BA RS ME XK RO HU UA MD FR BE NL LU DK GB IE JP KR KP NZ GE BG AL MK IT PT US CL TH BD JM CU DO HT PR BS FJ VU"],
+    savanna: ["#8b8f4c", "AO ZM ZW MZ MW TZ KE ET SS NG BJ TG GH CI GN GW SN GM BF MX AR UY PY BO ZA IN NP BT CN ES GR TR CY AZ AM MG LS SZ TT"],
+    steppe: ["#b0915e", "KZ MN UZ KG TJ AF IR IQ SY LB IL PS PK NA BW SO DJ ER TN MA AU FK"],
+    desert: ["#cfa96c", "EG LY DZ MR ML NE TD SD EH SA YE OM AE QA KW TM JO"],
+    ice: ["#eef1ee", "GL AQ TF"],
+    tundra: ["#9d9a82", "IS"],
+  };
+  const BIO = {};
+  for (const [, [col, list]] of Object.entries(BIOMES)) for (const c of list.split(" ")) BIO[c] = col;
+  function biome(cc) {
+    const base = BIO[cc] || "#8f8a55";
+    let h = 0; for (const ch of cc) h = (h * 31 + ch.charCodeAt(0)) % 997;
+    const j = ((h % 13) - 6) * 2.2;                       // small per-country shift, so neighbours differ a little
+    const n = parseInt(base.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v + j)));
+    return `rgb(${f(n >> 16)}, ${f((n >> 8) & 255)}, ${f(n & 255)})`;
   }
 
   function makeRoute(from, to, world, trip) {
