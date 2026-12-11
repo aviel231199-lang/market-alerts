@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     kiwi_api_key: str | None = None
     kiwi_live: bool = True  # Kiwi.com live search via its free public MCP server (no key)
     serpapi_key: str | None = None  # Google Flights live prices (serpapi.com, free monthly allowance)
-    google_flights_daily_limit: int = 8
+    google_flights_daily_limit: int = 4
     travelpayouts_token: str | None = None
     travelpayouts_marker: str | None = None  # affiliate id, added to booking links
     telegram_bot_token: str | None = None

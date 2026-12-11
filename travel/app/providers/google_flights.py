@@ -106,7 +106,7 @@ class GoogleFlights:
 class GoogleHotels:
     """Real hotels and nightly prices from Google Hotels (same SerpApi key and allowance as Google Flights)."""
 
-    def __init__(self, api_key: str, currency: str = "ILS", daily_limit: int = 6):
+    def __init__(self, api_key: str, currency: str = "ILS", daily_limit: int = 3):
         self.key, self.currency, self.daily_limit = api_key, currency.upper(), daily_limit
         self.cache: dict[tuple, tuple[float, list]] = {}
         self.usage = {"day": None, "calls": 0}
