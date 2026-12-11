@@ -207,6 +207,10 @@
       gap: 20px; transition: transform 200ms ease; opacity: 0; transform: translateY(16px);
       animation: fadeUp 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
+    .dest-img { margin: -28px -28px 0; height: 150px; border-radius: var(--radius-card) var(--radius-card) 0 0;
+      background: linear-gradient(110deg, #ececf3 30%, #f6f6fa 50%, #ececf3 70%); background-size: 300% 100%; animation: shimmer 1.4s linear infinite; }
+    .dest-img.is-on { animation: none; background-size: cover; background-position: center; }
+    @keyframes shimmer { to { background-position: -150% 0; } }
     .flight-card:nth-child(1) { animation-delay: 80ms; }
     .flight-card:nth-child(2) { animation-delay: 170ms; }
     .flight-card:nth-child(3) { animation-delay: 260ms; }
@@ -713,6 +717,7 @@
       const warns = [...new Set(its.flatMap(x => x.warnings || []))];
       const airlines = [...new Set(its.flatMap(x => x.segments.map(s => s.airline)))].map(c => window.airlineName ? airlineName(c) : c).join(", ");
       return `<article class="flight-card" id="trip-${i}">
+        <div class="dest-img" data-place="${esc(tr.destination_name || ap(tr.destination))}" aria-hidden="true"></div>
         <div class="card-top">
           <div>
             <h2 class="destination-name">${esc(tr.destination_name || ap(tr.destination))}</h2>
@@ -763,6 +768,34 @@
         showToast(`✈️ נוספו ${m.added} תוצאות חיות מ-Kiwi.com`);
       } catch (e) { /* the results already on screen stay as they are */ }
     }
+
+    /* Destination photos from Wikipedia (free, no key), cached in the browser */
+    const PHOTO = JSON.parse(localStorage.getItem("destPhotos") || "{}");
+    async function photoFor(place) {
+      const name = place.replace(/\s*\(.*\)\s*/, "").trim();
+      if (name in PHOTO) return PHOTO[name];
+      let url = "";
+      try {
+        const r = await fetch(`https://he.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(name)}`);
+        const src = r.ok ? (await r.json()).thumbnail?.source || "" : "";
+        if (src && !/\.svg/i.test(src)) url = src.replace(/\/\d+px-/, "/640px-");
+      } catch { return ""; }  // offline: try again next time
+      PHOTO[name] = url;
+      try { localStorage.setItem("destPhotos", JSON.stringify(PHOTO)); } catch {}
+      return url;
+    }
+    function paintPhotos() {
+      document.querySelectorAll(".dest-img:not([data-done])").forEach(async el => {
+        el.dataset.done = "1";
+        const url = await photoFor(el.dataset.place);
+        if (!url) { el.remove(); return; }
+        const img = new Image();
+        img.onload = () => { el.style.backgroundImage = `url("${url}")`; el.classList.add("is-on"); };
+        img.onerror = () => el.remove();
+        img.src = url;
+      });
+    }
+    new MutationObserver(paintPhotos).observe($("#results"), {childList: true});
 
     function setCount(n) { $("#resultsCount").textContent = n === 1 ? "תוצאה אחת נמצאה" : `${n} תוצאות נמצאו`; }
 
