@@ -29,7 +29,7 @@ from .providers.kiwi_mcp import KiwiMcpProvider
 from .providers.multi import MultiProvider
 from .providers.mock import MockProvider
 from .providers.travelpayouts import TravelpayoutsProvider
-from .search import DEFAULT_PREFS, search
+from .search import DEFAULT_PREFS, dedupe, rank, search
 from .storage import Store
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -51,6 +51,13 @@ def make_provider() -> FlightProvider:
 
 provider: FlightProvider = make_provider()
 live = GoogleFlights(settings.serpapi_key, settings.currency, settings.google_flights_daily_limit) if settings.serpapi_key else None
+KIWI = next((p for p in getattr(provider, "providers", [provider]) if isinstance(p, KiwiMcpProvider)), None)
+
+
+def kiwi_calls(q: SearchQuery) -> list[dict]:
+    return KIWI.browser_calls(q) if KIWI else []
+
+
 live_hotels = GoogleHotels(settings.serpapi_key, settings.currency) if settings.serpapi_key else None
 store = Store()
 
@@ -334,7 +341,7 @@ async def api_chat(body: ChatBody, session: str | None = Cookie(None)):
 @app.post("/api/search")
 async def api_search(q: SearchQuery, session: str | None = Cookie(None)):
     trips = await search(provider, q, prefs(uid(session)), live)
-    return {"trips": trips, "recommendation": ai.template_recommendation(trips)}
+    return {"trips": trips, "recommendation": ai.template_recommendation(trips), "query": q, "kiwi": kiwi_calls(q)}
 
 
 class Ask(BaseModel):
@@ -345,23 +352,52 @@ class Ask(BaseModel):
 async def api_ask(body: Ask, session: str | None = Cookie(None)):
     q = await ai.parse_text(body.text)
     trips = await search(provider, q, prefs(uid(session)), live)
-    return {"query": q, "trips": trips, "recommendation": await ai.recommend(trips, body.text)}
+    return {"query": q, "trips": trips, "recommendation": await ai.recommend(trips, body.text), "kiwi": kiwi_calls(q)}
 
 
-async def deals_trips(days: int, max_price: float | None, weekends: bool = False) -> list[Trip]:
-    q = SearchQuery(destination=["anywhere"], date_from=date.today() + timedelta(days=2),
-                    date_to=date.today() + timedelta(days=days), nights_min=2 if weekends else 3,
-                    nights_max=3 if weekends else 6, weekends_only=weekends, max_price=max_price, sort="cheapest", limit=60)
-    trips = await search(provider, q, prefs())
+def deals_query(days: int, max_price: float | None, weekends: bool = False) -> SearchQuery:
+    return SearchQuery(destination=["anywhere"], date_from=date.today() + timedelta(days=2),
+                       date_to=date.today() + timedelta(days=days), nights_min=2 if weekends else 3,
+                       nights_max=3 if weekends else 6, weekends_only=weekends, max_price=max_price, sort="cheapest", limit=60)
+
+
+def one_per_destination(trips: list[Trip]) -> list[Trip]:
     best: dict[str, Trip] = {}
-    for t in trips:  # one deal per destination
+    for t in trips:  # already sorted cheapest first
         best.setdefault(t.destination, t)
     return list(best.values())[:20]
 
 
+async def deals_trips(days: int, max_price: float | None, weekends: bool = False) -> list[Trip]:
+    return one_per_destination(await search(provider, deals_query(days, max_price, weekends), prefs()))
+
+
 @app.get("/api/deals")
 async def api_deals(days: int = 60, max_price: float | None = None, weekends: bool = False):
-    return {"trips": await deals_trips(min(days, 120), max_price, weekends)}
+    q = deals_query(min(days, 120), max_price, weekends)
+    return {"trips": one_per_destination(await search(provider, q, prefs())), "query": q, "kiwi": kiwi_calls(q)}
+
+
+class KiwiMerge(BaseModel):
+    query: SearchQuery
+    trips: list[Trip] = []
+    itineraries: list[dict] = []
+    deals: bool = False
+
+
+@app.post("/api/kiwi/merge")
+async def kiwi_merge(body: KiwiMerge, session: str | None = Cookie(None)):
+    """Live Kiwi.com results fetched by the visitor's browser, merged into the results it already shows."""
+    if not KIWI:
+        return {"trips": body.trips, "added": 0}
+    found = KIWI.parse(body.itineraries, body.query)
+    merged = dedupe(body.trips + found)
+    q = body.query.model_copy(update={"limit": max(body.query.limit, len(body.trips))})
+    ranked = rank(merged, q, prefs(uid(session)))
+    if body.deals:
+        ranked = one_per_destination(ranked)
+    have = {id(t) for t in found}
+    return {"trips": ranked, "added": sum(1 for t in ranked if id(t) in have)}
 
 
 class PackageReq(BaseModel):

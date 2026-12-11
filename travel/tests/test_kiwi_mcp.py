@@ -80,3 +80,22 @@ def test_google_hotels(monkeypatch):
     mock_http(monkeypatch, google_flights, handler)
     h = asyncio.run(GoogleHotels("k").hotels("Athens", "אתונה", date(2027, 2, 5), date(2027, 2, 8)))
     assert len(h) == 1 and h[0].price_per_night == 310 and h[0].rating == 8.6 and h[0].stars == 3 and not h[0].estimate
+
+
+def test_merge_endpoint_and_browser_calls(tmp_path, monkeypatch):
+    monkeypatch.setenv("KIWI_LIVE", "true")
+    from tests.test_accounts import make_client
+    c = make_client(tmp_path, monkeypatch)
+    import app.main as m
+    assert m.KIWI is not None
+    q = {"destination": ["greece"], "date_from": "2027-02-01", "date_to": "2027-02-28", "nights_min": 2, "nights_max": 3}
+    assert m.kiwi_calls(m.SearchQuery(**q)) == []  # the server can reach Kiwi: nothing for the browser to do
+    m.KIWI.blocked_until = 1e12
+    calls = m.kiwi_calls(m.SearchQuery(**q))
+    assert calls and calls[0]["flyFrom"] == "TLV" and "ATH" in calls[0]["flyTo"]
+    its = FIX["result"]["structuredContent"]["itineraries"]
+    r = c.post("/api/kiwi/merge", json={"query": q, "trips": [], "itineraries": its + its}).json()
+    assert r["added"] == 3 and len(r["trips"]) == 3  # duplicates removed
+    r2 = c.post("/api/kiwi/merge", json={"query": q, "trips": r["trips"], "itineraries": its, "deals": True}).json()
+    assert len(r2["trips"]) == 1 and r2["added"] == 0  # deals: one per destination, nothing new
+    monkeypatch.setenv("KIWI_LIVE", "false")

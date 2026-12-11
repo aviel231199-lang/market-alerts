@@ -713,6 +713,35 @@
       </article>`;
     }
 
+    /* Kiwi.com refuses cloud servers, so when the server can't reach it, the browser asks Kiwi itself
+       and the server merges those live results into the list already on screen. */
+    async function kiwiCall(args) {
+      const r = await fetch("https://mcp.kiwi.com", {method: "POST",
+        headers: {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"},
+        body: JSON.stringify({jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: {name: "search-flight", arguments: args}})});
+      if (!r.ok) return [];
+      const text = await r.text();
+      const line = text.split("\n").find(l => l.startsWith("data:"));
+      const msg = JSON.parse(line ? line.slice(5) : text);
+      const res = msg.result || {};
+      const data = res.structuredContent || JSON.parse(res.content?.[0]?.text || "{}");
+      return data.itineraries || [];
+    }
+    async function addKiwi(r, my, deals = false) {
+      if (!r.kiwi?.length || !r.query) return;
+      const lists = await Promise.all(r.kiwi.map(a => kiwiCall(a).catch(() => [])));
+      const itineraries = lists.flat();
+      if (!itineraries.length || my !== REQ) return;
+      try {
+        const m = await api("/api/kiwi/merge", {query: r.query, trips: LAST, itineraries, deals});
+        if (my !== REQ || !m.added) return;
+        LAST = m.trips;
+        $("#results").innerHTML = LAST.map(tripHtml).join("");
+        setCount(LAST.length);
+        showToast(`✈️ נוספו ${m.added} תוצאות חיות מ-Kiwi.com`);
+      } catch (e) { /* the results already on screen stay as they are */ }
+    }
+
     function setCount(n) { $("#resultsCount").textContent = n === 1 ? "תוצאה אחת נמצאה" : `${n} תוצאות נמצאו`; }
 
     function render(trips, rec, note, withWatch) {
@@ -750,7 +779,7 @@
       Object.values(panels).forEach(el => el.classList.remove("is-open"));
       loading(); $("#recBox").scrollIntoView({behavior: "smooth", block: "start"});
       const my = ++REQ;
-      try { const r = await api("/api/ask", {text}); if (my !== REQ) return; LASTQ = r.query; render(r.trips, r.recommendation, describe(r.query), true); }
+      try { const r = await api("/api/ask", {text}); if (my !== REQ) return; LASTQ = r.query; render(r.trips, r.recommendation, describe(r.query), true); addKiwi(r, my); }
       catch (e) { fail(e); }
     }
     $("#searchForm").addEventListener("submit", e => { e.preventDefault(); ask(); });
@@ -771,7 +800,7 @@
     }
     $("#advSearchBtn").addEventListener("click", async () => {
       loading(); const q = advQuery(); LASTQ = q; const my = ++REQ;
-      try { const r = await api("/api/search", q); if (my !== REQ) return; render(r.trips, r.recommendation, describe(q)); }
+      try { const r = await api("/api/search", q); if (my !== REQ) return; render(r.trips, r.recommendation, describe(q)); addKiwi(r, my); }
       catch (e) { fail(e); }
     });
     $("#advWatchBtn").addEventListener("click", async () => {
@@ -790,7 +819,7 @@
       const p = new URLSearchParams({days: dealDays, weekends: $("#dealWeekend").classList.contains("is-selected")});
       if ($("#dealMax").value) p.set("max_price", $("#dealMax").value);
       const my = ++REQ;
-      try { const r = await api("/api/deals?" + p); if (my !== REQ) return; LASTQ = {adults: 1}; render(r.trips, "", ""); }
+      try { const r = await api("/api/deals?" + p); if (my !== REQ) return; LASTQ = {adults: 1}; render(r.trips, "", ""); addKiwi(r, my, true); }
       catch (e) { fail(e); }
     }
 

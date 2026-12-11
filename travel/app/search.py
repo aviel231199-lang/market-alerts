@@ -107,6 +107,21 @@ async def search(provider: FlightProvider, q: SearchQuery, prefs: dict | None = 
         trips = await _build(provider, q, prefs)
     if live:
         trips = trips + await _live_check(live, q, trips, prefs)
+    return rank(trips, q, prefs)
+
+
+def dedupe(trips: list[Trip]) -> list[Trip]:
+    """The same flights found by two sources: keep the cheaper copy."""
+    best: dict[tuple, Trip] = {}
+    for t in trips:
+        k = (t.outbound.segments[0].flight_no, t.outbound.segments[0].depart, t.inbound.segments[0].depart if t.inbound else None)
+        if k not in best or t.total_price < best[k].total_price:
+            best[k] = t
+    return list(best.values())
+
+
+def rank(trips: list[Trip], q: SearchQuery, prefs: dict | None = None) -> list[Trip]:
+    prefs = {**DEFAULT_PREFS, **(prefs or {})}
     for t in trips:
         t.score = score(t, prefs)
         t.outbound.score = score(t.outbound, prefs)

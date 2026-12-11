@@ -38,11 +38,5 @@ class MultiProvider(FlightProvider):
             else:
                 self.status[p.name] = f"ok ({len(r or [])})"
                 trips += r or []
-        # the same flight from two sources: keep the cheaper one
-        best: dict[tuple, Trip] = {}
-        for t in trips:
-            k = (t.outbound.segments[0].flight_no, t.outbound.segments[0].depart,
-                 t.inbound.segments[0].depart if t.inbound else None)
-            if k not in best or t.total_price < best[k].total_price:
-                best[k] = t
-        return list(best.values())
+        from ..search import dedupe
+        return dedupe(trips)

@@ -41,6 +41,29 @@ class KiwiMcpProvider(FlightProvider):
         self.sem = asyncio.Semaphore(3)
         self.cache: dict[str, tuple[float, list[dict]]] = {}
         self._id = 0
+        self.blocked_until = 0.0  # Kiwi refuses some cloud servers (HTTP 403); then the visitor's browser asks it instead
+
+    @property
+    def blocked(self) -> bool:
+        return time.time() < self.blocked_until
+
+    def browser_calls(self, q: SearchQuery) -> list[dict]:
+        """The search-flight arguments the browser should send to Kiwi itself (only while the server is blocked)."""
+        if not self.blocked:
+            return []
+        dests = expand(q.destination, exclude=set(q.origin))
+        return [self._args(q, o, dests[i:i + 25]) for o in q.origin for i in range(0, len(dests), 25)][:4]
+
+    def parse(self, itineraries: list[dict], q: SearchQuery) -> list[Trip]:
+        out = []
+        for x in itineraries[:200]:
+            try:
+                t = self._trip(x, q)
+            except Exception:
+                continue
+            if t:
+                out.append(t)
+        return out
 
     async def _search(self, args: dict) -> list[dict]:
         key = json.dumps(args, sort_keys=True)
@@ -51,6 +74,9 @@ class KiwiMcpProvider(FlightProvider):
         body = {"jsonrpc": "2.0", "id": self._id, "method": "tools/call", "params": {"name": "search-flight", "arguments": args}}
         async with self.sem, httpx.AsyncClient(timeout=45) as c:
             r = await c.post(URL, json=body, headers=HEADERS)
+        if r.status_code == 403:
+            self.blocked_until = time.time() + 6 * 3600
+            raise RuntimeError("HTTP 403: Kiwi refuses this server; the visitor's browser will search Kiwi instead")
         if r.status_code >= 400:
             raise RuntimeError(f"HTTP {r.status_code}: {r.text[:200]}")
         msg = _parse_rpc(r.text)
@@ -126,7 +152,7 @@ class KiwiMcpProvider(FlightProvider):
 
     async def native_search(self, q: SearchQuery) -> list[Trip] | None:
         dests = expand(q.destination, exclude=set(q.origin))
-        if not dests:
+        if not dests or self.blocked:
             return []
         chunks = [dests[i:i + 25] for i in range(0, len(dests), 25)]  # the server takes up to 100 characters per field
         calls = [self._search(self._args(q, o, ch)) for o in q.origin for ch in chunks]
