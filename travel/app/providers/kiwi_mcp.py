@@ -129,10 +129,13 @@ class KiwiMcpProvider(FlightProvider):
         chunks = [dests[i:i + 25] for i in range(0, len(dests), 25)]  # the server takes up to 100 characters per field
         calls = [self._search(self._args(q, o, ch)) for o in q.origin for ch in chunks]
         results = await asyncio.gather(*calls, return_exceptions=True)
-        trips = []
+        trips, errors = [], []
         for res in results:
             if isinstance(res, Exception):
                 log.warning("kiwi search failed: %s", res)
+                errors.append(res)
                 continue
             trips += [t for t in (self._trip(x, q) for x in res) if t]
+        if errors and not trips:
+            raise errors[0]  # every call failed: let the caller report it
         return trips

@@ -13,6 +13,7 @@ class MultiProvider(FlightProvider):
     def __init__(self, providers: list[FlightProvider]):
         self.providers = providers
         self.name = "+".join(p.name for p in providers)
+        self.status: dict[str, str] = {}  # per source: "ok (N)" or the last error, shown in /api/meta
 
     async def flights(self, origin, destination, day):
         for p in self.providers:
@@ -33,8 +34,10 @@ class MultiProvider(FlightProvider):
         for p, r in zip(self.providers, results):
             if isinstance(r, Exception):
                 log.warning("%s search failed: %s", p.name, r)
-            elif r:
-                trips += r
+                self.status[p.name] = f"error: {type(r).__name__}: {str(r)[:200]}"
+            else:
+                self.status[p.name] = f"ok ({len(r or [])})"
+                trips += r or []
         # the same flight from two sources: keep the cheaper one
         best: dict[tuple, Trip] = {}
         for t in trips:
